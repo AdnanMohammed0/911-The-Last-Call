@@ -10,7 +10,7 @@ const DEFAULT_PORT: int = 24911
 const MAX_PEERS: int = 4                       # including the host
 const MAX_NAME_LENGTH: int = 24
 ## Bump when the network protocol changes; mismatched clients are rejected.
-const PROTOCOL_VERSION: int = 4
+const PROTOCOL_VERSION: int = 5
 const CONNECT_TIMEOUT_SEC: float = 10.0
 const REGISTER_TIMEOUT_SEC: float = 5.0
 const MAIN_MENU_SCENE: String = "res://scenes/boot/main_menu.tscn"

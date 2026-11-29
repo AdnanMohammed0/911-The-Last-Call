@@ -189,8 +189,15 @@ func _refresh() -> void:
 
 
 func _show_banner(title: String, subtitle: String) -> void:
-	_banner_title.text = title
-	_banner_subtitle.text = subtitle.to_upper()
+	_banner_title.text = tr(title)
+	var lines := subtitle.split("\n")
+	for index in lines.size():
+		var line := lines[index]
+		if line.begins_with("Incorrect submissions: "):
+			lines[index] = tr("Incorrect submissions: %d") % line.get_slice(": ", 1).to_int()
+		else:
+			lines[index] = tr(line)
+	_banner_subtitle.text = "\n".join(lines).to_upper()
 	_banner_left = BANNER_SECONDS
 	_refresh()
 

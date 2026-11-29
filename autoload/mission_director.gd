@@ -13,6 +13,7 @@ extends Node
 
 enum State { IDLE, RESPONSE, DEPLOYED, SECURED, FAILED }
 
+const FieldCases = preload("res://scenes/field/missions/field_cases.gd")
 const RESPONSE_VERDICTS: Array[StringName] = [&"genuine", &"ambush"]
 const STATION_SCENE: String = "res://scenes/dispatch/operations_room.tscn"
 const REPORT_SCENE: String = "res://scenes/aftermath/shift_report.tscn"
@@ -28,6 +29,9 @@ const CALL_MISSIONS: Dictionary[StringName, String] = {
 	&"call_highway_crash": HIGHWAY, &"call_drowned_voice": LAKE_HOUSE, &"call_barn_fire": FARMHOUSE,
 	&"call_willow_court": SUBURB, &"call_lost_child": SUBURB, &"call_domestic": SUBURB, &"call_overdose": SUBURB,
 	&"call_home_invasion": SUBURB, &"call_school_threat": SUBURB, &"call_closet_monster": FARMHOUSE,
+	&"call_diversion_suspicious_van": HIGHWAY, &"call_gas_station": HIGHWAY,
+	&"call_diversion_breakin": SUBURB, &"call_diversion_domestic": SUBURB,
+	&"call_noise_party": SUBURB, &"call_noise_construction": SUBURB,
 	&"call_cut_line": LAKE_HOUSE, &"call_meat_truck": HIGHWAY,
 }
 ## Calls with an objective that differs from the usual response to their hidden truth.
@@ -54,7 +58,7 @@ var mission_scene: String = ""
 var mission_call_id: StringName = &""
 var mission_kind: StringName = &""
 var objective_text: String = ""
-var opening_report: String = ""
+var field_report: String = ""
 var difficulty: float = 1.0
 var hostiles_total: int = 0
 var hostiles_left: int = 0
@@ -81,6 +85,8 @@ var _mission_outcomes: Dictionary[StringName, Dictionary] = {}
 var _loadouts: Dictionary[int, Dictionary] = {}
 var selected_approach: StringName = &""
 ## Host: mission tallies.
+var _field_mismatches: int = 0
+var _field_observation: String = ""
 var _kills: int = 0
 var _arrests: int = 0
 var _unlawful: int = 0
@@ -156,25 +162,29 @@ static func objective_for_kind(kind: StringName) -> String:
 func start_response(call_id: StringName, verdict: StringName, scene_path: String = "") -> void:
 	if not multiplayer.is_server() or is_in_mission() or (state == State.RESPONSE and call_id == mission_call_id):
 		return
+	if call_id in [&"call_interrogation", &"call_last_call"]:
+		return # Both conversations take place inside Station 4.
 	var kind: StringName = &"ambush" if verdict == &"ambush" else (&"arrest" if verdict == &"prank" else &"raid")
 	var call: CallData = CallDirector.registered_calls.get(call_id, null)
 	if call != null:
 		kind = kind_for_truth(call.truth)
 		kind = CALL_KINDS.get(call_id, kind)
-		if CallDirector.opening_enabled and call_id == OpeningCalls.RESERVOIR:
+		kind = FieldCases.kind(call_id, kind)
+		if call_id == OpeningCalls.RESERVOIR or (call_id == &"call_cut_line" and not FlagSystem.get_flag(&"lake_house_cleared", false)):
 			kind = &"investigate"
 	var path: String = scene_path if scene_path != "" else CALL_MISSIONS.get(call_id, DEFAULT_MISSION)
 	var tough: float = KIND_DIFFICULTY.get(kind, 1.25) * (1.0 + 0.1 * (shift_number - 1))
 	var title: String = call.title if call != null else "Emergency"
 	var brief: String = "Gear up in the armory, then hold [F] at the garage door to deploy"
-	if kind in [&"assist", &"investigate"]:
+	var quiet_response := kind in [&"assist", &"investigate"] or (kind == &"trace" and call_id != &"call_cult_hideout") or call_id == &"call_overdose"
+	if quiet_response:
 		brief = "Hold [F] at the garage door to deploy."
 	_sync_state.rpc(State.RESPONSE, path, call_id, kind, tough,
 		brief)
 	var mission: String = mission_name()
-	var headline: String = "rescue needed" if kind == &"assist" else ("arrest the caller" if kind == &"arrest" else "units requested")
+	var headline: String = "rescue needed" if kind in [&"assist", &"evacuate"] else ("arrest the caller" if kind == &"arrest" else "units requested")
 	_announce.rpc("RESPONSE AUTHORIZED", "%s — %s at %s" % [title, headline, mission])
-	if NetManager.is_online() and NetManager.roster.size() > 1 and kind not in [&"assist", &"investigate"]:
+	if NetManager.is_online() and NetManager.roster.size() > 1 and not quiet_response:
 		VoteManager.open_approach_vote({"call_id": call_id})
 	else:
 		_sync_approach.rpc(&"silent")
@@ -189,7 +199,11 @@ func deploy() -> bool:
 	_arrests = 0
 	_unlawful = 0
 	_downed = 0
-	var objective: String = objective_for_kind(mission_kind)
+	_field_mismatches = 0
+	_field_observation = ""
+	var objective := objective_for_kind(mission_kind)
+	if mission_kind in [&"evacuate", &"trace"]:
+		objective = FieldCases.briefing(mission_call_id, objective)
 	var crash_record: Dictionary = CallDirector.call_history.get(OpeningCalls.CRASH, {})
 	if mission_kind == &"assist" and crash_record.get("location_precise", false):
 		objective = "Go to the marked driver."
@@ -219,11 +233,14 @@ func _sync_approach(approach: StringName) -> void:
 func report_hostiles(left: int, total: int) -> void:
 	if not multiplayer.is_server() or state != State.DEPLOYED:
 		return
-	if mission_kind in [&"assist", &"investigate"]:
+	if mission_kind in [&"assist", &"investigate", &"evacuate", &"trace"]:
 		return
 	if left != hostiles_left or total != hostiles_total:
 		_sync_hostiles.rpc(left, total)
 	if left <= 0 and (total > 0 or mission_kind == &"empty"):
+		if mission_kind == &"arrest" and _arrests == 0:
+			fail("No suspect was taken into custody.")
+			return
 		var text: String = "Area clear — regroup at the police van" if mission_kind != &"empty" else "Nothing here. Return to the police van"
 		_sync_state.rpc(State.SECURED, mission_scene, mission_call_id, mission_kind, difficulty, text)
 		if mission_kind != &"empty":
@@ -232,11 +249,25 @@ func report_hostiles(left: int, total: int) -> void:
 
 ## Host: the roadside rescue objective was completed.
 func complete_assist() -> void:
-	if not multiplayer.is_server() or state != State.DEPLOYED or mission_kind != &"assist":
+	if not multiplayer.is_server() or state != State.DEPLOYED or mission_kind not in [&"assist", &"evacuate"]:
+		return
+	if mission_kind == &"evacuate":
+		_sync_state.rpc(State.SECURED, mission_scene, mission_call_id, mission_kind, difficulty, "Survivor reached the van. Regroup for extraction.")
 		return
 	_sync_state.rpc(State.SECURED, mission_scene, mission_call_id, mission_kind, difficulty,
 		"Driver stabilized — return to the police van")
 	_announce.rpc("DRIVER STABILIZED", "Ambulance requested. Return to the police van.")
+
+
+func submit_field_finding(matches_lead: bool, observation: String) -> void:
+	if not multiplayer.is_server() or state != State.DEPLOYED or mission_kind != &"trace":
+		return
+	if not matches_lead:
+		_field_mismatches += 1
+		_announce.rpc("Finding ruled out", observation)
+		return
+	_field_observation = observation
+	_sync_state.rpc(State.SECURED, mission_scene, mission_call_id, mission_kind, difficulty, "Finding confirmed. Return to the police van.")
 
 
 func discover_driver() -> void:
@@ -262,8 +293,8 @@ func _set_objective(text: String) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _sync_opening_report(text: String) -> void:
-	opening_report = text
+func _sync_field_report(text: String) -> void:
+	field_report = text
 
 
 ## Host: the team reached the van. Ends the mission at any point and scores it.
@@ -271,13 +302,19 @@ func extract() -> bool:
 	if not multiplayer.is_server() or not is_in_mission():
 		return false
 	var report: Dictionary = score_mission(mission_kind, hostiles_total, _kills, _arrests, _unlawful, _downed, state == State.SECURED)
-	var xp: int = report["xp"]
+	var xp: int = report["xp"] - 25 * _field_mismatches
 	var trust: int = report["trust"]
 	_change_trust(trust)
 	GameState.station_budget += maxi(xp, 0) * 4
 	Economy.add_mission_pay(xp)
 	Career.award_team(xp, "Mission report", "missions")
 	var lines: PackedStringArray = report["lines"]
+	if mission_kind == &"trace" and state == State.SECURED:
+		lines.append(_field_observation)
+		if _field_mismatches > 0:
+			lines.append("Incorrect submissions: %d" % _field_mismatches)
+	if mission_kind == &"evacuate" and state == State.SECURED:
+		lines.append(str(FieldCases.EVACUATIONS[mission_call_id][1]))
 	if mission_kind == &"assist" and state == State.SECURED:
 		var crash_record: Dictionary = CallDirector.call_history.get(OpeningCalls.CRASH, {})
 		if crash_record.get("location_precise", false):
@@ -287,10 +324,10 @@ func extract() -> bool:
 		if &"hale_record" in evidence:
 			lines.append("The 1987 archive record identified the caller as Margaret Hale.")
 	lines.append("%+d XP  ·  Public trust %+d" % [xp, trust])
-	if CallDirector.opening_enabled and OpeningCalls.contains(mission_call_id):
-		_sync_opening_report.rpc("\n".join(lines))
-	_mission_outcomes[mission_call_id] = {"state": "resolved", "detail": "; ".join(lines)}
-	FlagSystem.record_event(&"mission_success", {"call": mission_call_id, "kind": mission_kind, "kills": _kills,
+	_sync_field_report.rpc("\n".join(lines))
+	var secured: bool = state == State.SECURED
+	_mission_outcomes[mission_call_id] = {"state": "resolved" if secured else "abandoned", "detail": "; ".join(lines)}
+	FlagSystem.record_event(&"mission_success" if secured else &"mission_failed", {"call": mission_call_id, "kind": mission_kind, "kills": _kills,
 		"arrests": _arrests, "unlawful": _unlawful, "downed": _downed})
 	_record_report_event("FIELD RESPONSE", "%s — %s" % [mission_name(), "; ".join(lines)], CallDirector.shift_clock_minutes)
 	_finish("MISSION REPORT", "\n".join(lines))
@@ -305,8 +342,7 @@ func fail(reason: String) -> void:
 	_sync_state.rpc(State.FAILED, mission_scene, mission_call_id, mission_kind, difficulty, "Mission failed — returning to Station 4")
 	_announce.rpc("MISSION FAILED", "%s  ·  Public trust %d  ·  -80 XP" % [reason, TRUST_FAILURE])
 	_mission_outcomes[mission_call_id] = {"state": "failed", "detail": reason}
-	if CallDirector.opening_enabled and OpeningCalls.contains(mission_call_id):
-		_sync_opening_report.rpc(reason)
+	_sync_field_report.rpc(reason)
 	FlagSystem.record_event(&"mission_failed", {"call": mission_call_id, "kind": mission_kind, "reason": reason})
 	_record_report_event("FIELD RESPONSE FAILED", "%s — %s" % [mission_name(), reason], CallDirector.shift_clock_minutes)
 	_return_timer = RETURN_DELAY_SEC
@@ -322,6 +358,13 @@ static func score_mission(kind: StringName, total: int, killed: int, arrested: i
 		xp = 300 if objective_done else -120
 		trust = 5 if objective_done else -8
 		lines.append("Driver stabilized; ambulance requested" if objective_done else "Left before assisting the injured driver")
+	elif kind in [&"trace", &"evacuate"]:
+		xp = 300 if objective_done else -120
+		trust = 5 if objective_done else -8
+		if kind == &"trace":
+			lines.append("Field evidence verified" if objective_done else "Left without verifying the lead")
+		else:
+			lines.append("Survivor delivered to the medical team" if objective_done else "Left the survivor at the scene")
 	elif kind == &"investigate":
 		xp = 350 if objective_done else -80
 		trust = 5 if objective_done else -4
@@ -728,7 +771,9 @@ func is_station_siege_triggered() -> bool:
 	return _station_siege_triggered
 
 func reset() -> void:
-	opening_report = ""
+	_field_mismatches = 0
+	_field_observation = ""
+	field_report = ""
 	selected_approach = &""
 	state = State.IDLE
 	mission_scene = ""

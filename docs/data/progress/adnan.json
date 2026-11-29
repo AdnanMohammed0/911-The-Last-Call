@@ -1397,6 +1397,12 @@
       "tasks": ["P2-04", "P2-05", "P3-19"],
       "summary": "إضافة مشهد افتتاحي قابل للتخطي ومسار إنقاذ وتحقيق مع أهداف وتقارير واسترداد المكالمات. إضافة ترجمة عربية ومسار استيراد صوت إنجليزي وعراقي. نجح 107 اختبارات مركزة ومرور آلي فردي وبلاعبين ENet؛ تسجيل ElevenLabs واختبار اللاعبين الجدد ما زالا معلقين.",
       "files": ["scenes/dispatch/opening_intro.gd", "autoload/call_director.gd", "autoload/mission_director.gd", "tools/generate_opening_voice.py", "tests/test_opening_shift.gd"]
+    },
+    {
+      "date": "2026-11-29",
+      "tasks": ["P2-04", "P3-19"],
+      "summary": "مراجعة البلاغات الـ29: إخلاء المصابين بنقالة، مرافقة الناجين، ومطابقة أدلة التمويه والشكوى، مع إظهار الانسحاب في تقرير المركز. نجاح 112 اختباراً وتجربة إنقاذ وتحقيق بلاعبين عبر ENet. لا تزال بعض الكمائن والاعتقالات تستخدم خرائط وأهدافاً مشتركة.",
+      "files": ["docs/design/FIELD_RESPONSE_REVIEW.md", "autoload/mission_director.gd", "scenes/field/missions/field_cases.gd", "scenes/field/missions/roadside_assist.gd", "scenes/field/missions/survivor_escort.gd", "scenes/field/missions/field_exhibit.gd", "tests/test_mission_loop.gd"]
     }
   ]
 }

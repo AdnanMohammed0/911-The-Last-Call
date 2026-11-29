@@ -52,7 +52,7 @@ func test_station_intro_callback_rescue_and_reservoir_in_order() -> void:
 	assert_eq(MissionDirector.objective_text, "Go to the marked driver.")
 	MissionDirector.complete_assist()
 	assert_true(MissionDirector.extract())
-	assert_string_contains(MissionDirector.opening_report, "Driver stabilized")
+	assert_string_contains(MissionDirector.field_report, "Driver stabilized")
 	setup._pace_calls(2.1)
 	assert_eq(CallDirector.active_call_id, OpeningCalls.RESERVOIR)
 	CallDirector.request_answer_call(OpeningCalls.RESERVOIR)
@@ -76,8 +76,8 @@ func test_station_intro_callback_rescue_and_reservoir_in_order() -> void:
 	lake_events.remains._complete_burial(1)
 	assert_eq(MissionDirector.state, MissionDirector.State.SECURED)
 	assert_true(MissionDirector.extract())
-	assert_string_contains(MissionDirector.opening_report, "remains laid to rest")
-	assert_string_contains(MissionDirector.opening_report, "1987 archive")
+	assert_string_contains(MissionDirector.field_report, "remains laid to rest")
+	assert_string_contains(MissionDirector.field_report, "1987 archive")
 	assert_false(CallDirector.opening_in_progress())
 
 

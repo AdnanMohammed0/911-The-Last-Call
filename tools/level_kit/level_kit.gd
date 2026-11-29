@@ -8,11 +8,13 @@ extends RefCounted
 
 const MATERIAL_DIR: String = "res://assets/materials/"
 
+var _save_materials: bool
 var root: Node3D
 var _materials: Dictionary[String, StandardMaterial3D] = {}
 
 
-func _init(level_root: Node3D) -> void:
+func _init(level_root: Node3D, save_materials: bool = true) -> void:
+	_save_materials = save_materials
 	root = level_root
 
 
@@ -168,6 +170,12 @@ func _wall_piece(parent: Node3D, node_name: String, start: Vector3, along_x: boo
 func material(key: String) -> StandardMaterial3D:
 	if _materials.has(key):
 		return _materials[key]
+	var path: String = MATERIAL_DIR + key + ".tres"
+	if not _save_materials and ResourceLoader.exists(path):
+		var authored := load(path) as StandardMaterial3D
+		if authored != null:
+			_materials[key] = authored
+			return authored
 	var spec: Dictionary = _material_specs().get(key, {})
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.resource_name = key
@@ -200,8 +208,10 @@ func material(key: String) -> StandardMaterial3D:
 	if spec.get("clearcoat", false):
 		mat.clearcoat_enabled = true
 		mat.clearcoat = 0.6
+	if not _save_materials:
+		_materials[key] = mat
+		return mat
 	DirAccess.make_dir_recursive_absolute(MATERIAL_DIR)
-	var path: String = MATERIAL_DIR + key + ".tres"
 	ResourceSaver.save(mat, path)
 	var saved: StandardMaterial3D = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE) as StandardMaterial3D
 	_materials[key] = saved

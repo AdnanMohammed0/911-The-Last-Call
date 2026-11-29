@@ -38,6 +38,10 @@ func spawn_from_points() -> void:
 	if not multiplayer.is_server() or spawn_points == null:
 		return
 	var kind: StringName = MissionDirector.mission_kind if MissionDirector.mission_kind != &"" else &"raid"
+	if kind == &"evacuate" and MissionDirector.mission_call_id != &"call_overdose":
+		kind = &"raid"
+	elif kind == &"trace" and MissionDirector.mission_call_id == &"call_cult_hideout":
+		kind = &"ambush"
 	for child: Node in spawn_points.get_children():
 		var point: EnemySpawnPoint = child as EnemySpawnPoint
 		if point == null or point.archetype == null or not point.is_used_by(kind):

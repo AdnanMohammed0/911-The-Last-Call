@@ -53,7 +53,20 @@ func test_crash_scene_requires_driver_assistance() -> void:
 	assert_true(driver.visible)
 	assert_true(driver.is_available_to(1))
 	assert_false((level.get_node("RpgSetPiece/RemoteDriveUplink") as HighwayDecoyControl).is_available_to(1))
+	var officer := preload("res://scenes/shared/player/player.tscn").instantiate() as Player
+	level.add_child(officer)
+	officer.global_position = driver.global_position
 	driver._on_interact(1)
+	assert_eq(MissionDirector.state, MissionDirector.State.DEPLOYED, "pickup alone cannot finish the rescue")
+	driver._process(0.1)
+	assert_false(driver.enabled)
+	officer.connection_lost = true
+	driver._process(0.1)
+	assert_true(driver.enabled, "a teammate can recover a dropped litter")
+	officer.connection_lost = false
+	driver._on_interact(1)
+	officer.global_position = (level.get_node("Extraction") as Node3D).global_position
+	driver._process(0.1)
 	assert_eq(MissionDirector.state, MissionDirector.State.SECURED)
 	assert_false(driver.enabled)
 	MissionDirector.reset()

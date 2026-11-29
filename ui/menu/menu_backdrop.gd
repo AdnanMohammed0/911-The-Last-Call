@@ -34,7 +34,7 @@ func _ready() -> void:
 	_world = Node3D.new()
 	_world.name = "Street"
 	_viewport.add_child(_world)
-	_kit = LevelKit.new(_world)
+	_kit = LevelKit.new(_world, false)
 	_build_environment()
 	_build_street()
 	_build_vehicles()

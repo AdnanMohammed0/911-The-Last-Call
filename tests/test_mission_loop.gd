@@ -458,3 +458,90 @@ func test_shift_progress_and_completion() -> void:
 	assert_eq(MissionDirector.shift_number, 2, "the next shift starts")
 	assert_gt(Career.xp, xp_before, "finishing a shift pays a bonus")
 	assert_eq(MissionDirector.calls_handled, 0)
+
+
+func test_every_field_exhibit_case_has_one_match_and_penalizes_a_bad_submission() -> void:
+	for id: StringName in MissionDirector.FieldCases.SURVEYS:
+		MissionDirector.reset()
+		var path: String = MissionDirector.CALL_MISSIONS.get(id, MissionDirector.DEFAULT_MISSION)
+		MissionDirector._sync_state(MissionDirector.State.DEPLOYED, path, id, &"trace", 1, "")
+		var controller := MissionController.new()
+		controller.start_response_if_idle = false
+		_world.add_child(controller)
+		var match_node: Interactable
+		var other: Interactable
+		var matches := 0
+		for child in controller.get_children():
+			var exhibit := child as MissionController.FieldExhibit
+			assert_not_null(exhibit, str(id))
+			if exhibit.matches_lead:
+				matches += 1
+				match_node = exhibit
+			else:
+				other = exhibit
+		assert_eq(controller.get_child_count(), 3, str(id))
+		assert_eq(matches, 1, str(id))
+		MissionDirector.report_hostiles(0, 3)
+		other._on_interact(1)
+		assert_eq(MissionDirector.state, MissionDirector.State.DEPLOYED)
+		assert_eq(MissionDirector._field_mismatches, 1)
+		match_node._on_interact(1)
+		assert_eq(MissionDirector.state, MissionDirector.State.SECURED)
+		controller.free()
+
+
+func test_post_call_routes_and_extraction_outcomes() -> void:
+	for id: StringName in MissionDirector.FieldCases.EVACUATIONS:
+		var folder := "slice" if id == &"call_closet_monster" else "shift1"
+		var call := load("res://data/calls/%s/%s.tres" % [folder, id]) as CallData
+		CallDirector.register_call(call)
+		MissionDirector.start_response(id, &"genuine")
+		assert_eq(MissionDirector.mission_kind, &"evacuate", str(id))
+		assert_true(MissionDirector.deploy())
+		MissionDirector.report_hostiles(0, 4)
+		assert_eq(MissionDirector.state, MissionDirector.State.DEPLOYED)
+		assert_true(MissionDirector.extract())
+		assert_eq(str(MissionDirector._mission_outcomes[id]["state"]), "abandoned")
+	for id: StringName in [&"call_interrogation", &"call_last_call"]:
+		MissionDirector.start_response(id, &"genuine")
+		assert_eq(MissionDirector.state, MissionDirector.State.IDLE)
+	MissionDirector.start_response(&"test_prank", &"prank")
+	assert_true(MissionDirector.deploy())
+	MissionDirector.report_hostiles(0, 1)
+	assert_eq(MissionDirector.state, MissionDirector.State.FAILED)
+
+
+func test_survivor_follows_the_guides_footsteps_and_waits_if_the_guide_runs_off() -> void:
+	var call := load("res://data/calls/shift1/call_home_invasion.tres") as CallData
+	CallDirector.register_call(call)
+	MissionDirector.start_response(call.id, &"genuine")
+	assert_true(MissionDirector.deploy())
+	var level := (load(MissionDirector.SUBURB) as PackedScene).instantiate() as Node3D
+	for path: String in ["PlayerSpawner", "EnemySpawner"]:
+		level.get_node(path).free()
+	var nav := level.get_node("Navigation") as MissionNavigation
+	_world.add_child(level)
+	await nav.navigation_ready
+	await get_tree().physics_frame
+	NavigationServer3D.map_force_update(level.get_world_3d().navigation_map)
+	var escort := level.get_node("MissionController/Survivor") as MissionController.SurvivorEscort
+	var player := _player(&"tech")
+	player.global_position = escort.global_position
+	escort._on_interact(1)
+	player.global_position = Vector3(-38, 0, 5)
+	escort._physics_process(0.1)
+	assert_eq(escort._guide_id, 0, "losing the guide stops the survivor")
+	assert_eq(MissionDirector.state, MissionDirector.State.DEPLOYED)
+	player.global_position = escort.global_position
+	escort._on_interact(1)
+	# Simulate a guide rounding corners and reaching the van. The survivor must also
+	# traverse the route before the mission can be marked secure.
+	var route: Array[Vector3] = [Vector3(-2, 0.1, -9), Vector3(-2, 0.1, 4), Vector3(-36, 0.1, 4)]
+	for point in route:
+		while player.global_position.distance_to(point) > 0.1:
+			player.global_position = player.global_position.move_toward(point, 0.15)
+			escort._physics_process(0.10)
+	for tick in 30:
+		if MissionDirector.state == MissionDirector.State.DEPLOYED:
+			escort._physics_process(0.1)
+	assert_eq(MissionDirector.state, MissionDirector.State.SECURED)

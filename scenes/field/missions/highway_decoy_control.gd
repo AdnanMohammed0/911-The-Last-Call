@@ -13,7 +13,7 @@ func _ready() -> void:
 
 
 func is_available_to(peer_id: int) -> bool:
-	return super(peer_id) and MissionDirector.mission_kind != &"assist" and set_piece != null and set_piece.is_armed()
+	return super(peer_id) and MissionDirector.mission_kind not in [&"assist", &"trace"] and set_piece != null and set_piece.is_armed()
 
 
 func _can_interact(peer_id: int) -> bool:

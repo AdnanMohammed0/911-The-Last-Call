@@ -139,6 +139,7 @@ var sync_yaw: float = 0.0
 var sync_pitch: float = 0.0
 var stance: Stance = Stance.STAND
 var lean_amount: float = 0.0          # -1..1
+var carrying_patient: bool = false
 var is_sprinting: bool = false
 var flashlight_on: bool = false:
 	set(value):
@@ -649,7 +650,7 @@ func _apply_height() -> void:
 
 func _update_sprint_and_stamina(delta: float) -> void:
 	var moving_forward: bool = _input.move.y < -0.1
-	is_sprinting = _input.sprint and moving_forward and stance == Stance.STAND and _health.is_alive() \
+	is_sprinting = not carrying_patient and _input.sprint and moving_forward and stance == Stance.STAND and _health.is_alive() \
 		and is_on_floor() and not _is_exhausted
 
 	var previous: float = stamina

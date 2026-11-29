@@ -53,7 +53,12 @@ func _ready() -> void:
 			MissionDirector.set_calls_total(1)
 		else:
 			queue_shift_calls()
-	if CallDirector.opening_enabled:
+	if not MissionDirector.field_report.is_empty():
+		_return_report_delay = 7.0
+		if multiplayer.is_server():
+			CallDirector.pause_shift()
+		call_deferred("_show_field_report")
+	elif CallDirector.opening_enabled:
 		if not CallDirector.opening_intro_seen and CallDirector.call_history.is_empty() and CallDirector.current_state == CallDirector.CallState.IDLE and CallDirector.opening_callback == &"":
 			_intro_time_left = OpeningIntro.LENGTH + 5.0
 			if multiplayer.is_server():
@@ -62,11 +67,6 @@ func _ready() -> void:
 			intro.name = "OpeningIntro"
 			intro.finished.connect(_on_intro_finished)
 			add_child(intro)
-		elif not MissionDirector.opening_report.is_empty():
-			_return_report_delay = 7.0
-			if multiplayer.is_server():
-				CallDirector.pause_shift()
-			call_deferred("_show_opening_report")
 
 
 static func calls_dir_for_build(is_demo: bool) -> String:
@@ -201,11 +201,11 @@ func _mark_intro_ready() -> void:
 			_intro_ready_peers[sender] = true
 
 
-func _show_opening_report() -> void:
-	if MissionDirector.opening_report.is_empty():
+func _show_field_report() -> void:
+	if MissionDirector.field_report.is_empty():
 		return
-	MissionDirector.announcement.emit("MISSION REPORT", MissionDirector.opening_report)
-	MissionDirector.opening_report = ""
+	MissionDirector.announcement.emit("MISSION REPORT", MissionDirector.field_report)
+	MissionDirector.field_report = ""
 
 
 @rpc("any_peer", "call_remote", "reliable")

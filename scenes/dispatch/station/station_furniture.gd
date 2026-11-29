@@ -60,7 +60,7 @@ static func preview(item_id: StringName) -> Node3D:
 
 
 func _ready() -> void:
-	_kit = LevelKit.new(self)
+	_kit = LevelKit.new(self, false)
 	if preview_item != &"":
 		_items = _kit.group(self, "Items")
 		_locked = _kit.group(self, "LockedRacks")

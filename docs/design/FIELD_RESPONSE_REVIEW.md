@@ -4,13 +4,13 @@ Reviewed the 29 distinct call IDs in the full campaign. The demo repeats the fir
 
 | Call | What the player actually does in the field | Remaining limitation |
 | --- | --- | --- |
-| Route 9 Crash | Locate the driver, secure them on the litter and carry them to the medical handoff. Precise directions from the call reveal the driver marker. | The van represents the ambulance rendezvous. |
-| Reservoir Payphone | Follow the sound into the basement, encounter the anomaly, then reach the shore to bury the remains. | The shoreline interaction is still a hold. |
+| Route 9 Crash | Reach the wreck under the overpass by raising the service gate or taking the east detour. Secure the driver on the litter and carry them back. Precise directions from the call reveal the driver marker. | The van represents the ambulance rendezvous. |
+| Reservoir Payphone | Find the Blackwater pumping station controls by following the sound in the pump hall. Release the sluice, encounter the anomaly and reach the shore to bury the remains. | The shoreline interaction is still a hold. |
 | Blue Lips | Find James inside, pick him up and bring him to the medical team. A downed carrier drops him for a teammate. | Aspen stands in for the motel. |
 | Thin Walls | Get through the occupied house to Jess and carry her out. Neutralizing the occupants alone leaves her behind. | The apartment uses the suburban map. |
 | Glass in the Kitchen | Find the resident and lead them through the house to the van. If the officer gets too far ahead, the resident waits. | Uses the shared survivor AI. |
 | Refrigerated Truck | Reach the survivor by the cold-storage dock and escort them across the guarded yard. | Models one survivor from the group reported on the phone. |
-| Night Owl Diner | Reach the back-room hostage and lead them to extraction while armed suspects are present. | The warehouse stands in for the diner. |
+| Night Owl Diner | Reach the hostage in the Night Owl Diner kitchen. Open the staff exit to guide the hostage out without going back through the dining room. | The same field escort works with one officer or a team. |
 | Pump 6 | Inspect the sound sources along the highway and identify the repeating playback behind the reported gunfire. | The road stands in for the service station. |
 | Willow Court Whisper | Respond to a suburban ambush and arrest or neutralize the suspects. | The caller's lure has no separate field objective. |
 | Fire at Kessler Farm | Survive the ambush at the farm and secure it. | The reported fire is bait. The encounter shares its combat objective with Willow Court. |

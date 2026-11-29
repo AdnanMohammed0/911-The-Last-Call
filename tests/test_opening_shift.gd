@@ -66,14 +66,15 @@ func test_station_intro_callback_rescue_and_reservoir_in_order() -> void:
 	CallDirector.resolve_opening_investigation(true)
 	assert_eq(MissionDirector.mission_kind, &"investigate")
 	assert_true(MissionDirector.deploy())
-	var lake: PackedScene = load(MissionDirector.LAKE_HOUSE) as PackedScene
+	var lake: PackedScene = load(MissionDirector.PUMP_STATION) as PackedScene
 	var lake_world: Node3D = lake.instantiate() as Node3D
 	add_child_autofree(lake_world)
-	var lake_events: LakeHouseEvents = lake_world.get_node("Encounter/LakeHouseEvents") as LakeHouseEvents
-	assert_false(lake_events.remains.enabled)
-	MissionDirector.discover_lake_basement()
-	assert_true(lake_events.remains.enabled)
-	lake_events.remains._complete_burial(1)
+	var remains := lake_world.get_node("Encounter/ShoreRemains") as RemainsInteraction
+	assert_false(remains.enabled)
+	var controls := lake_world.get_node("PumpControls") as Interactable
+	controls._confirm_interact(1)
+	assert_true(remains.enabled)
+	remains._complete_burial(1)
 	assert_eq(MissionDirector.state, MissionDirector.State.SECURED)
 	assert_true(MissionDirector.extract())
 	assert_string_contains(MissionDirector.field_report, "remains laid to rest")

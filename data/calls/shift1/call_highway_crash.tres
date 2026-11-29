@@ -68,7 +68,7 @@ choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_bq25d"), SubResou
 script = ExtResource("1_r6tt3")
 id = &"trace"
 speaker = &"dispatcher"
-line = "(The ping resolves: 300 m north of mile 14, in the tree line — not on the road.)"
+line = "(The ping resolves: beneath the overpass, 300 m past mile 14.)"
 auto_next = &"where_off_road"
 auto_delay = 3.5
 
@@ -85,7 +85,7 @@ next = &"injuries"
 [sub_resource type="Resource" id="Resource_3ril6"]
 script = ExtResource("1_r6tt3")
 id = &"where_off_road"
-line = "The tree line? No, no, I was on the road... how did I get this far in?"
+line = "Under the bridge? I was on the road... how did I end up down here?"
 choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_q03k3"), SubResource("Resource_mygm2"), SubResource("OpeningAssess")])
 
 [sub_resource type="Resource" id="Resource_2l0ck"]

@@ -71,30 +71,29 @@ func _box(size: Vector3, color: Color) -> MeshInstance3D:
 
 
 func _add_source_sound() -> void:
-	# A quiet directional loop gives the player something to track in the dark.
-	if observation in ["Disconnected speaker", "Cold motor", "Empty tool case", "Power cable cut", "Dead channel"]:
+	var sound: AudioStream
+	match observation:
+		"Identical bursts on loop":
+			sound = preload("res://audio/field/rifle_2.wav")
+		"Footsteps on gravel":
+			sound = preload("res://audio/field/gravel.ogg")
+	if sound == null:
 		return
-	var sound := AudioStreamWAV.new()
-	sound.mix_rate = 8000
-	sound.format = AudioStreamWAV.FORMAT_16_BITS
-	var frames := 16000
-	var bytes := PackedByteArray()
-	bytes.resize(frames * 2)
-	var frequency := 95 + sample_index * 57
-	for frame in frames:
-		var t := float(frame) / sound.mix_rate
-		var pulse := pow(0.5 + 0.5 * cos(TAU * (2 + sample_index) * t), 3.0)
-		bytes.encode_s16(frame * 2, roundi(8000 * pulse * sin(TAU * frequency * t)))
-	sound.data = bytes
-	sound.loop_end = frames
-	sound.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	var speaker := AudioStreamPlayer3D.new()
 	speaker.stream = sound
 	speaker.bus = &"SFX"
-	speaker.max_distance = 13.0
-	speaker.volume_db = -9.0
+	speaker.unit_size = 2.0
+	speaker.max_distance = 12.0
+	speaker.volume_db = -15.0
 	add_child(speaker)
 	speaker.play()
+	var interval := Timer.new()
+	interval.wait_time = maxf(2.75, sound.get_length() + 1.25)
+	interval.timeout.connect(func() -> void:
+		if enabled:
+			speaker.play())
+	add_child(interval)
+	interval.start()
 
 
 func _can_interact(_peer_id: int) -> bool:

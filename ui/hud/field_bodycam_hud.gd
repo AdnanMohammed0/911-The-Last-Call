@@ -9,10 +9,10 @@ const POST_SHADER: Shader = preload("res://ui/shaders/bodycam_post.gdshader")
 @export var player: Player
 @export_group("Bodycam Image")
 @export var post_process_enabled: bool = true
-@export_range(0.0, 1.0, 0.05) var film_strength: float = 0.55
-@export_range(0.0, 0.2, 0.005) var grain_strength: float = 0.035
-@export_range(0.0, 0.2, 0.005) var scanline_strength: float = 0.05
-@export_range(0.0, 4.0, 0.1) var aberration_px: float = 1.1
+@export_range(0.0, 1.0, 0.05) var film_strength: float = 0.23
+@export_range(0.0, 0.2, 0.005) var grain_strength: float = 0.010
+@export_range(0.0, 0.2, 0.005) var scanline_strength: float = 0.008
+@export_range(0.0, 4.0, 0.1) var aberration_px: float = 0.35
 
 var _sanity_overlay: ColorRect
 var _post_process: ColorRect

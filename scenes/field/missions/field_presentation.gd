@@ -129,34 +129,20 @@ func _play_ambience(approach: Vector3, entrance: Vector3) -> void:
 	night.volume_db = -24.0 if profile == "warehouse" else -17.0
 	add_child(night)
 	night.play()
+	if profile not in ["lake", "warehouse", "highway"]:
+		return
+	var path := "res://audio/field/pump_room.ogg" if profile == "lake" else "res://audio/field/overpass_rain.mp3"
+	var recording := load(path) as AudioStream
+	if recording == null:
+		return
+	var loop := recording.duplicate() as AudioStream
+	loop.set(&"loop", true)
 	var local := AudioStreamPlayer3D.new()
 	local.position = entrance if profile != "lake" else Vector3(0, 0, -12)
-	local.stream = OpeningCalls.water_sound() if profile == "lake" else _site_tone(profile == "warehouse")
+	local.stream = loop
 	local.bus = &"SFX"
 	local.unit_size = 5.0
 	local.max_distance = 26.0
-	local.volume_db = -17.0 if profile in ["warehouse", "lake"] else -22.0
+	local.volume_db = -18.0
 	add_child(local)
 	local.play()
-
-
-static func _site_tone(industrial: bool) -> AudioStreamWAV:
-	var sound := AudioStreamWAV.new()
-	sound.mix_rate = 12000
-	sound.format = AudioStreamWAV.FORMAT_16_BITS
-	var samples := sound.mix_rate * 4
-	var data := PackedByteArray()
-	data.resize(samples * 2)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 420
-	var filtered := 0.0
-	for i in samples:
-		var t := float(i) / sound.mix_rate
-		filtered = lerpf(filtered, rng.randf_range(-1, 1), 0.075)
-		var fade := minf(1.0, minf(t, 4.0 - t) * 10.0)
-		var signal_value := 0.48 * sin(TAU * 60.0 * t) if industrial else filtered * (1.0 - cos(TAU * 0.25 * t))
-		data.encode_s16(i * 2, roundi(signal_value * fade * 13000.0))
-	sound.data = data
-	sound.loop_end = samples
-	sound.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	return sound

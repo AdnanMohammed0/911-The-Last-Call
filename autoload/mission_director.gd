@@ -22,11 +22,14 @@ const SUBURB: String = "res://scenes/field/missions/aspen_drive.tscn"
 const FARMHOUSE: String = "res://scenes/field/missions/farmhouse.tscn"
 const LAKE_HOUSE: String = "res://scenes/field/missions/lake_house.tscn"
 const HIGHWAY: String = "res://scenes/field/missions/abandoned_highway.tscn"
+const OVERPASS: String = "res://scenes/field/missions/overpass.tscn"
+const PUMP_STATION: String = "res://scenes/field/missions/pumping_station.tscn"
+const DINER: String = "res://scenes/field/missions/diner.tscn"
 const DEFAULT_MISSION: String = WAREHOUSE
 const MISSION_NAMES: Dictionary[String, String] = {WAREHOUSE: "Harbor Warehouse", SUBURB: "Aspen Drive", FARMHOUSE: "14 Birch Lane", LAKE_HOUSE: "14 Blackwater Drive", HIGHWAY: "Old Highway 9, Mile 47"}
 ## Which map each call sends the team to (unlisted calls use DEFAULT_MISSION).
 const CALL_MISSIONS: Dictionary[StringName, String] = {
-	&"call_highway_crash": HIGHWAY, &"call_drowned_voice": LAKE_HOUSE, &"call_barn_fire": FARMHOUSE,
+	&"call_highway_crash": OVERPASS, &"call_drowned_voice": PUMP_STATION, &"call_diner_hostage": DINER, &"call_barn_fire": FARMHOUSE,
 	&"call_willow_court": SUBURB, &"call_lost_child": SUBURB, &"call_domestic": SUBURB, &"call_overdose": SUBURB,
 	&"call_home_invasion": SUBURB, &"call_school_threat": SUBURB, &"call_closet_monster": FARMHOUSE,
 	&"call_diversion_suspicious_van": HIGHWAY, &"call_gas_station": HIGHWAY,
@@ -204,9 +207,13 @@ func deploy() -> bool:
 	var objective := objective_for_kind(mission_kind)
 	if mission_kind in [&"evacuate", &"trace"]:
 		objective = FieldCases.briefing(mission_call_id, objective)
+	if mission_scene == PUMP_STATION:
+		objective = "Find the pump controls. Follow the sound of water."
 	var crash_record: Dictionary = CallDirector.call_history.get(OpeningCalls.CRASH, {})
-	if mission_kind == &"assist" and crash_record.get("location_precise", false):
-		objective = "Go to the marked driver."
+	if mission_kind == &"assist":
+		objective = "Use the service gate or take the east detour to the crash."
+		if crash_record.get("location_precise", false):
+			objective = "Go to the marked driver."
 	_sync_state.rpc(State.DEPLOYED, mission_scene, mission_call_id, mission_kind, difficulty, objective)
 	_wipe_timer = 0.0
 	_go_to(GameState.Phase.FIELD, mission_scene)

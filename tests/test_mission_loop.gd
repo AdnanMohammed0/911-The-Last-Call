@@ -340,7 +340,7 @@ func test_highway_crash_opens_noncombat_rescue_at_its_reported_location() -> voi
 	var call: CallData = load("res://data/calls/shift1/call_highway_crash.tres") as CallData
 	CallDirector.register_call(call)
 	MissionDirector.start_response(call.id, &"genuine")
-	assert_eq(MissionDirector.mission_scene, MissionDirector.HIGHWAY)
+	assert_eq(MissionDirector.mission_scene, MissionDirector.OVERPASS)
 	assert_eq(MissionDirector.mission_kind, &"assist")
 	assert_eq(MissionDirector.mission_name(), call.caller_location_name)
 	assert_true(MissionDirector.deploy())
@@ -368,7 +368,7 @@ func test_rescue_rewards_completion_and_penalizes_early_departure() -> void:
 
 
 func test_reservoir_and_barn_calls_use_existing_maps() -> void:
-	assert_eq(MissionDirector.CALL_MISSIONS[&"call_drowned_voice"], MissionDirector.LAKE_HOUSE)
+	assert_eq(MissionDirector.CALL_MISSIONS[&"call_drowned_voice"], MissionDirector.PUMP_STATION)
 	assert_eq(MissionDirector.CALL_MISSIONS[&"call_barn_fire"], MissionDirector.FARMHOUSE)
 
 

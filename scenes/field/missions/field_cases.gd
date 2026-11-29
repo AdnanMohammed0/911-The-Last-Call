@@ -7,7 +7,7 @@ const EVACUATIONS := {
 	&"call_domestic": [Vector3(4, 0.1, -16), "JESS", "Reach Jess inside and get her out of the house."],
 	&"call_home_invasion": [Vector3(-2, 0.1, -15.5), "SURVIVOR", "Get the trapped resident out of the bedroom."],
 	&"call_harbor_truck": [Vector3(-9, 0, -10), "DOCK SURVIVOR", "Reach the cold-storage dock and evacuate the survivor."],
-	&"call_diner_hostage": [Vector3(16, 0, -25), "HOSTAGE", "Reach the hostage in the back room and bring them out."],
+	&"call_diner_hostage": [Vector3(8.8, 0.1, -12.4), "HOSTAGE", "Find the hostage in the diner kitchen. The staff exit leads outside."],
 }
 
 ## Each lead names a distinguishing observation. Inspect the three field exhibits before

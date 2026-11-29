@@ -3,6 +3,7 @@ class_name RoadsideAssist
 extends Interactable
 
 var caption: String = "DRIVER"
+var crash_trail_enabled: bool = true
 var _carrier: int = 0
 var _van: Node3D
 var _handoff: ObjectiveMarker
@@ -56,7 +57,7 @@ func _ready() -> void:
 	_van = level.get_node_or_null("Extraction") as Node3D
 	if _van != null:
 		_handoff = ObjectiveMarker.attach(_van, "MEDICAL HANDOFF", 2.0)
-	if MissionDirector.mission_call_id == OpeningCalls.CRASH:
+	if crash_trail_enabled and MissionDirector.mission_call_id == OpeningCalls.CRASH:
 		_build_crash_lights()
 	MissionDirector.state_changed.connect(_refresh)
 	_refresh(MissionDirector.state)

@@ -2950,16 +2950,16 @@ mesh = SubResource("BoxMesh_g4h8m")
 [node name="SpawnPoints" type="Node3D" parent="." unique_id=2055326840]
 
 [node name="Spawn1" type="Marker3D" parent="SpawnPoints" unique_id=772092866]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -10, 0.05, 15.5)
+transform = Transform3D(0.8955798, 0, 0.4449009, 0, 1, 0, -0.4449009, 0, 0.8955798, -10, 0.05, 15.5)
 
 [node name="Spawn2" type="Marker3D" parent="SpawnPoints" unique_id=1392699072]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -8.6, 0.05, 15.5)
+transform = Transform3D(0.9264014, 0, 0.3765374, 0, 1, 0, -0.3765374, 0, 0.9264014, -8.6, 0.05, 15.5)
 
 [node name="Spawn3" type="Marker3D" parent="SpawnPoints" unique_id=686630158]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -7.2, 0.05, 15.5)
+transform = Transform3D(0.9534896, 0, 0.3014258, 0, 1, 0, -0.3014258, 0, 0.9534896, -7.2, 0.05, 15.5)
 
 [node name="Spawn4" type="Marker3D" parent="SpawnPoints" unique_id=832559612]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -5.8, 0.05, 15.5)
+transform = Transform3D(0.9754410, 0, 0.2202609, 0, 1, 0, -0.2202609, 0, 0.9754410, -5.8, 0.05, 15.5)
 
 [node name="PlayerSpawner" type="MultiplayerSpawner" parent="." unique_id=451965983 node_paths=PackedStringArray("spawn_points")]
 spawn_path = NodePath("../Players")

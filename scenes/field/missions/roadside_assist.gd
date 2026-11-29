@@ -30,6 +30,9 @@ func _ready() -> void:
 	patient._process(0.016)
 	patient.set_process(false)
 	patient.rotation.x = -PI / 2.0
+	var breathing := create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	breathing.tween_property(patient, "scale:z", 1.065, 1.3)
+	breathing.tween_property(patient, "scale:z", 1.0, 1.65)
 	var litter := MeshInstance3D.new()
 	var board := BoxMesh.new()
 	board.size = Vector3(0.7, 0.12, 1.65)
@@ -37,6 +40,14 @@ func _ready() -> void:
 	litter.position.y = 0.2
 	litter.material_override = _material(Color("d8aa4e"))
 	add_child(litter)
+	for side: float in [-1.0, 1.0]:
+		var rail := MeshInstance3D.new()
+		var metal := BoxMesh.new()
+		metal.size = Vector3(0.045, 0.045, 1.94)
+		rail.mesh = metal
+		rail.position = Vector3(side * 0.37, 0.24, 0)
+		rail.material_override = _material(Color("717f89"))
+		add_child(rail)
 	_driver_marker = ObjectiveMarker.attach(self, caption)
 	_pickup_position = global_position
 	var level := get_parent()
@@ -80,7 +91,8 @@ func _process(_delta: float) -> void:
 				_set_carrier.rpc(0, _pickup_position)
 			return
 		_pickup_position = officer.global_position
-		global_position = officer.global_position + Vector3.UP * 0.32 - officer.global_basis.z * 1.05
+		var carry_sway := sin(Time.get_ticks_msec() * 0.012) * minf(officer.get_horizontal_speed() * 0.008, 0.045)
+		global_position = officer.global_position + Vector3.UP * (0.32 + carry_sway) - officer.global_basis.z * 1.05
 		rotation.y = officer.rotation.y
 		if multiplayer.is_server() and _van != null and officer.global_position.distance_to(_van.global_position) <= 4.0:
 			_set_carrier.rpc(0, officer.global_position)

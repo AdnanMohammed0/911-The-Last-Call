@@ -80,14 +80,16 @@ signal shouted()
 @export var interaction_reach: float = 2.6
 
 @export_group("Audio / Footsteps")
-## Walking / footstep audio stream (drag & drop here in Inspector).
-@export var footstep_sound: AudioStream
-## Optional array of footstep variations; if non-empty, one is chosen at random.
-@export var footstep_sounds: Array[AudioStream] = []
-## Base playback volume in dB.
-@export var footstep_volume_db: float = 0.0
-## How fast footstep sound fades in and out when starting and stopping (higher = faster).
-@export var footstep_fade_speed: float = 8.0
+@export var footstep_volume_db: float = -9.0
+
+const STEPS_WOOD: Array[AudioStream] = [
+	preload("res://audio/field/wood01.ogg"), preload("res://audio/field/wood02.ogg"), preload("res://audio/field/wood03.ogg")]
+const STEPS_SOFT: Array[AudioStream] = [
+	preload("res://audio/field/leaves01.ogg"), preload("res://audio/field/leaves02.ogg")]
+const STEP_STONE := preload("res://audio/field/stone01.ogg")
+const STEP_GRAVEL := preload("res://audio/field/gravel.ogg")
+var _step_distance: float = 0.45
+
 
 @export var peer_id: int = 1:
 	set(value):
@@ -185,8 +187,6 @@ func _ready() -> void:
 	_update_name_label()
 	_publish_sync_state()
 	_apply_authority()
-	if _footstep_player != null:
-		_footstep_player.finished.connect(_on_footstep_finished)
 	if multiplayer != null and multiplayer.is_server() and TraitSystem != null:
 		TraitSystem.reapply_all_modifiers(peer_id)
 
@@ -598,7 +598,7 @@ func _update_remote(delta: float) -> void:
 	# Remote player footstep sounds
 	var moved: float = Vector2(global_position.x - prev_pos.x, global_position.z - prev_pos.z).length()
 	var remote_moving: bool = (moved > 0.015)
-	_update_footsteps_internal(delta, remote_moving)
+	_update_footsteps_internal(moved if remote_moving and moved < 0.45 else 0.0)
 
 
 # --- Flashlight -------------------------------------------------------------
@@ -712,6 +712,7 @@ func _update_movement(delta: float) -> void:
 	move_and_slide()
 	if not was_grounded and is_on_floor() and landing_speed > 1.5:
 		_body.land(landing_speed)
+		_play_step(2.0)
 		get_weapons().on_landing(landing_speed)
 
 
@@ -792,42 +793,42 @@ func _update_interaction() -> void:
 # --- Footstep Audio ---------------------------------------------------------
 
 func _update_footsteps(delta: float) -> void:
-	var is_moving: bool = is_on_floor() and get_horizontal_speed() > 0.4
-	_update_footsteps_internal(delta, is_moving)
+	_update_footsteps_internal(get_horizontal_speed() * delta if is_on_floor() and get_horizontal_speed() > 0.4 else 0.0)
 
 
-func _update_footsteps_internal(delta: float, is_moving: bool) -> void:
-	if _footstep_player == null:
+func _update_footsteps_internal(distance: float) -> void:
+	if distance <= 0.0 or not _health.is_alive():
+		_step_distance = minf(_step_distance, 0.45)
 		return
+	_step_distance += distance
+	var stride: float = 1.85 if is_sprinting else (0.96 if stance == Stance.CROUCH else 1.50)
+	if _step_distance >= stride:
+		_step_distance = fmod(_step_distance, stride)
+		_play_step()
 
-	var stream: AudioStream = footstep_sound
-	if stream == null and not footstep_sounds.is_empty():
-		stream = footstep_sounds[0]
 
-	if stream == null:
+func _play_step(boost_db: float = 0.0) -> void:
+	if _footstep_player == null or DisplayServer.get_name() == "headless":
 		return
-
-	if _footstep_player.stream != stream:
-		_footstep_player.stream = stream
-
-	if is_moving:
-		if not _footstep_player.playing:
-			_footstep_player.volume_db = -45.0
-			_footstep_player.play()
-
-		var target_pitch: float = 1.3 if is_sprinting else (0.85 if stance == Stance.CROUCH else 1.0)
-		var target_vol: float = (footstep_volume_db - 6.0) if stance == Stance.CROUCH else footstep_volume_db
-
-		_footstep_player.pitch_scale = move_toward(_footstep_player.pitch_scale, target_pitch, 5.0 * delta)
-		_footstep_player.volume_db = move_toward(_footstep_player.volume_db, target_vol, footstep_fade_speed * 30.0 * delta)
-	else:
-		if _footstep_player.playing:
-			_footstep_player.volume_db = move_toward(_footstep_player.volume_db, -60.0, footstep_fade_speed * 35.0 * delta)
-			if _footstep_player.volume_db <= -40.0:
-				_footstep_player.stop()
-
-
-func _on_footstep_finished() -> void:
-	var is_moving: bool = (is_on_floor() and get_horizontal_speed() > 0.4) if is_multiplayer_authority() else true
-	if is_moving and _footstep_player != null and _footstep_player.stream != null:
-		_footstep_player.play()
+	var from := global_position + Vector3.UP * 0.22
+	var ray := PhysicsRayQueryParameters3D.create(from, from - Vector3.UP * 0.8, 1, [get_rid()])
+	var floor_hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if floor_hit.is_empty():
+		return
+	var floor_body: Node = floor_hit.get("collider")
+	var surface := String(floor_body.name).to_lower() if floor_body != null else ""
+	if floor_body != null:
+		var floor_mesh := floor_body.get_node_or_null("Mesh") as MeshInstance3D
+		if floor_mesh != null and floor_mesh.material_override != null:
+			surface += " " + floor_mesh.material_override.resource_name.to_lower()
+	var samples: Array[AudioStream] = [STEP_STONE]
+	if "wood" in surface or "porch" in surface or "dock" in surface or "stair" in surface:
+		samples = STEPS_WOOD
+	elif "grass" in surface or "lawn" in surface or "soil" in surface:
+		samples = STEPS_SOFT
+	elif "gravel" in surface or "dirt" in surface or "shoulder" in surface:
+		samples = [STEP_GRAVEL]
+	_footstep_player.stream = samples[randi_range(0, samples.size() - 1)]
+	_footstep_player.pitch_scale = randf_range(0.88, 1.12)
+	_footstep_player.volume_db = footstep_volume_db + boost_db + (2.5 if is_sprinting else (-5.0 if stance == Stance.CROUCH else 0.0))
+	_footstep_player.play()

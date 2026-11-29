@@ -6039,16 +6039,16 @@ font_size = 40
 [node name="SpawnPoints" type="Node3D" parent="." unique_id=1161053304]
 
 [node name="Spawn1" type="Marker3D" parent="SpawnPoints" unique_id=906378204]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.05, 19.5)
+transform = Transform3D(0.9992612, 0, -0.0384331, 0, 1, 0, 0.0384331, 0, 0.9992612, -3, 0.05, 19.5)
 
 [node name="Spawn2" type="Marker3D" parent="SpawnPoints" unique_id=1931404101]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.05, 19.5)
+transform = Transform3D(0.9934089, 0, -0.1146241, 0, 1, 0, 0.1146241, 0, 0.9934089, -1, 0.05, 19.5)
 
 [node name="Spawn3" type="Marker3D" parent="SpawnPoints" unique_id=1531230568]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.05, 19.5)
+transform = Transform3D(0.9820064, 0, -0.1888474, 0, 1, 0, 0.1888474, 0, 0.9820064, 1, 0.05, 19.5)
 
 [node name="Spawn4" type="Marker3D" parent="SpawnPoints" unique_id=1300576833]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0.05, 19.5)
+transform = Transform3D(0.9656158, 0, -0.2599735, 0, 1, 0, 0.2599735, 0, 0.9656158, 3, 0.05, 19.5)
 
 [node name="PlayerSpawner" type="MultiplayerSpawner" parent="." unique_id=672324059 node_paths=PackedStringArray("spawn_points")]
 spawn_path = NodePath("../Players")

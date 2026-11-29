@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" uid="uid://boywnqm8sh6jq" path="res://scenes/shared/player/player.gd" id="1_player"]
 [ext_resource type="Script" uid="uid://dhrl6kt7haiqs" path="res://scenes/shared/player/player_input.gd" id="2_input"]
-[ext_resource type="AudioStream" uid="uid://bmty1nmck035w" path="res://audio/Walking-2.mp3" id="2_oi5gy"]
 [ext_resource type="Script" uid="uid://dsmenk523p6e4" path="res://scenes/shared/player/player_interactor.gd" id="3_interactor"]
 [ext_resource type="PackedScene" path="res://ui/hud/interaction_prompt.tscn" id="4_prompt"]
 [ext_resource type="Script" uid="uid://c1p8atgiqkv5p" path="res://core/net/movement_validator.gd" id="5_validator"]
@@ -119,7 +118,6 @@ radius = 0.7
 [node name="Player" type="CharacterBody3D" unique_id=2074329494]
 floor_snap_length = 0.3
 script = ExtResource("1_player")
-footstep_sound = ExtResource("2_oi5gy")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=404388565]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
@@ -245,3 +243,4 @@ player = NodePath("../..")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
 unit_size = 3.0
 max_distance = 20.0
+bus = &"SFX"

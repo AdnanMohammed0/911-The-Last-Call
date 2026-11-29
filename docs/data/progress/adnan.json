@@ -1403,6 +1403,12 @@
       "tasks": ["P2-04", "P3-19"],
       "summary": "مراجعة البلاغات الـ29: إخلاء المصابين بنقالة، مرافقة الناجين، ومطابقة أدلة التمويه والشكوى، مع إظهار الانسحاب في تقرير المركز. نجاح 112 اختباراً وتجربة إنقاذ وتحقيق بلاعبين عبر ENet. لا تزال بعض الكمائن والاعتقالات تستخدم خرائط وأهدافاً مشتركة.",
       "files": ["docs/design/FIELD_RESPONSE_REVIEW.md", "autoload/mission_director.gd", "scenes/field/missions/field_cases.gd", "scenes/field/missions/roadside_assist.gd", "scenes/field/missions/survivor_escort.gd", "scenes/field/missions/field_exhibit.gd", "tests/test_mission_loop.gd"]
+    },
+    {
+      "date": "2026-11-29",
+      "tasks": ["P3-19", "P4-16"],
+      "summary": "تحسين وضوح الخرائط الميدانية الخمس وإظهار المداخل من اتجاه النزول، مع موديلات للمركبات والأثاث والمعدات وحركة تنفّس المصاب والنقالة. إضافة تسجيلات مرخّصة للخطوات حسب السطح والطلقات والتلقيم وطبقات محيطية مكانية. نجح 54 اختبارًا، وفحصنا لقطات الخرائط الخمس وخروج التسجيلات على Master.",
+      "files": ["scenes/field/missions/mission_lighting.gd", "scenes/field/missions/field_presentation.gd", "scenes/field/missions/roadside_assist.gd", "scenes/shared/player/player.gd", "scenes/shared/weapons/weapon_audio.gd", "audio/field/CREDITS.md"]
     }
   ]
 }

@@ -761,6 +761,7 @@ func _apply_color() -> void:
 	_shot_player.unit_size = 12.0
 	_shot_player.max_distance = 140.0
 	_shot_player.max_polyphony = 4
+	_shot_player.bus = &"SFX"
 	add_child(_shot_player)
 
 
@@ -816,7 +817,9 @@ func _fx_shot(from: Vector3, to: Vector3) -> void:
 	WeaponFx.tracer(scene_root, muzzle, to)
 	WeaponFx.impact(scene_root, to)
 	if _shot_player != null:
-		_shot_player.stream = WeaponAudio.gunshot(String(archetype.weapon_model), clampf(archetype.damage / 30.0, 0.2, 1.0))
+		var shot: AudioStream = WeaponAudio.gunshot(String(archetype.weapon_model), clampf(archetype.damage / 30.0, 0.2, 1.0))
+		if _shot_player.stream != shot:
+			_shot_player.stream = shot
 		_shot_player.pitch_scale = _rng.randf_range(0.94, 1.04)
 		_shot_player.global_position = muzzle
 		_shot_player.play()

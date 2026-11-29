@@ -102,10 +102,12 @@ func _ready() -> void:
 	_shot_player.unit_size = 12.0
 	_shot_player.max_distance = 140.0
 	_shot_player.max_polyphony = 4
+	_shot_player.bus = &"SFX"
 	add_child(_shot_player)
 	_local_shot_player = AudioStreamPlayer.new()
 	_local_shot_player.max_polyphony = 4
 	_local_shot_player.volume_db = -4.0
+	_local_shot_player.bus = &"SFX"
 	add_child(_local_shot_player)
 	if multiplayer.is_server() and primary_id == &"" and sidearm_id == &"":
 		# Players start unarmed (weapons come from the armory); a deployment carries its loadout over.
@@ -558,7 +560,7 @@ func request_reload() -> void:
 	var weapon: WeaponData = get_active_weapon()
 	if weapon == null or is_reloading() or magazine(active_slot) >= weapon.magazine_size or reserve(active_slot) <= 0:
 		return
-	_play_local(WeaponAudio.click("reload", 900.0))
+	_play_local(WeaponAudio.reload_sound(String(weapon.id)))
 	if multiplayer.is_server():
 		host_reload(multiplayer.get_unique_id(), active_slot)
 	else:
@@ -738,12 +740,13 @@ func _play_remote_fire(slot: int, ends: PackedVector3Array) -> void:
 func _play_shot_fx(weapon: WeaponData, ends: PackedVector3Array, local: bool) -> void:
 	if DisplayServer.get_name() == "headless" or not is_inside_tree():
 		return
-	var stream: AudioStreamWAV = WeaponAudio.gunshot(String(weapon.id), clampf(float(weapon.pellets - 1) / 8.0 + weapon.damage / 120.0, 0.0, 1.0))
+	var stream: AudioStream = WeaponAudio.gunshot(String(weapon.id), clampf(float(weapon.pellets - 1) / 8.0 + weapon.damage / 120.0, 0.0, 1.0))
 	if local:
 		_play_local(stream)
 	else:
 		_shot_player.global_position = _player.get_eye_position()
-		_shot_player.stream = stream
+		if _shot_player.stream != stream:
+			_shot_player.stream = stream
 		_shot_player.pitch_scale = _rng.randf_range(0.95, 1.05)
 		_shot_player.play()
 	var from: Vector3 = _player.get_eye_position()
@@ -763,6 +766,7 @@ func _play_shot_fx(weapon: WeaponData, ends: PackedVector3Array, local: bool) ->
 func _play_local(stream: AudioStream) -> void:
 	if DisplayServer.get_name() == "headless" or _local_shot_player == null:
 		return
-	_local_shot_player.stream = stream
+	if _local_shot_player.stream != stream:
+		_local_shot_player.stream = stream
 	_local_shot_player.pitch_scale = _rng.randf_range(0.96, 1.04)
 	_local_shot_player.play()

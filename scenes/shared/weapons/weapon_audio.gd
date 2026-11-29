@@ -1,41 +1,40 @@
-## Procedural firearm sounds (no audio assets yet): a sharp noise crack with a low body and a room tail.
-## Streams are generated once per weapon kind and cached.
-## Authority: LOCAL
+## Recorded firearm effects used by local and remote weapon playback.
 class_name WeaponAudio
 extends RefCounted
 
 const SAMPLE_RATE: int = 22050
+const PISTOL: Array[AudioStreamWAV] = [preload("res://audio/field/pistol_1.wav"), preload("res://audio/field/pistol_2.wav")]
+const RIFLE: Array[AudioStreamWAV] = [preload("res://audio/field/rifle_1.wav"), preload("res://audio/field/rifle_2.wav")]
+const SHOTGUN := preload("res://audio/field/shotgun_1.wav")
+
+static var _pistol_mix: AudioStreamRandomizer = _mix(PISTOL)
+static var _rifle_mix: AudioStreamRandomizer = _mix(RIFLE)
 
 static var _cache: Dictionary[String, AudioStreamWAV] = {}
 
 
-## `heaviness` 0 = pistol crack, 1 = shotgun boom.
-static func gunshot(key: String, heaviness: float) -> AudioStreamWAV:
-	if _cache.has(key):
-		return _cache[key]
-	var seconds: float = lerpf(0.45, 0.9, heaviness)
-	var count: int = int(seconds * SAMPLE_RATE)
-	var data: PackedByteArray = PackedByteArray()
-	data.resize(count * 2)
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = hash(key)
-	var low: float = 0.0
-	var body_freq: float = lerpf(140.0, 70.0, heaviness)
-	for i: int in count:
-		var t: float = float(i) / SAMPLE_RATE
-		var noise: float = rng.randf_range(-1.0, 1.0)
-		low = lerpf(low, noise, lerpf(0.35, 0.18, heaviness))
-		var crack: float = noise * exp(-t * lerpf(60.0, 35.0, heaviness))
-		var body: float = sin(TAU * body_freq * t * (1.0 - t)) * exp(-t * lerpf(22.0, 12.0, heaviness))
-		var tail: float = low * exp(-t * lerpf(9.0, 5.0, heaviness)) * 0.55
-		var sample: float = clampf(crack * 0.9 + body * 0.8 + tail, -1.0, 1.0)
-		data.encode_s16(i * 2, int(sample * 30000.0))
-	var stream: AudioStreamWAV = AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = SAMPLE_RATE
-	stream.data = data
-	_cache[key] = stream
-	return stream
+static func gunshot(key: String, heaviness: float) -> AudioStream:
+	if "shotgun" in key:
+		return SHOTGUN
+	if key in ["pistol", "revolver", "smg"] or heaviness < 0.25:
+		return _pistol_mix
+	return _rifle_mix
+
+
+static func _mix(samples: Array[AudioStreamWAV]) -> AudioStreamRandomizer:
+	var mix := AudioStreamRandomizer.new()
+	mix.random_pitch = 1.06
+	for sample in samples:
+		mix.add_stream(-1, sample)
+	return mix
+
+
+static func reload_sound(key: String) -> AudioStreamWAV:
+	if "shotgun" in key:
+		return preload("res://audio/field/reload_shotgun.wav")
+	if key in ["pistol", "revolver"]:
+		return preload("res://audio/field/reload_pistol.wav")
+	return preload("res://audio/field/reload_rifle.wav")
 
 
 ## Short mechanical clicks for reload / dry fire.

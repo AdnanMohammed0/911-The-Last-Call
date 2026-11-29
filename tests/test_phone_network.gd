@@ -61,6 +61,38 @@ func test_teammate_ping_and_handset_pass_replicate_over_enet() -> void:
 			break
 		await get_tree().process_frame
 	assert_eq(client_director.handset_owner_peer_id, client_id)
+	var crash: CallData = load("res://data/calls/shift1/call_highway_crash.tres") as CallData
+	server_director.reset()
+	client_director.reset()
+	server_director.opening_enabled = true
+	client_director.opening_enabled = true
+	server_director.register_call(crash)
+	client_director.register_call(crash)
+	server_director.ring_call(OpeningCalls.CRASH)
+	client_director.request_answer_call.rpc_id(1, OpeningCalls.CRASH)
+	for _i: int in 120:
+		if client_director._dialogue_node_id == &"start":
+			break
+		await get_tree().process_frame
+	assert_eq(client_director.handset_owner_peer_id, client_id)
+	assert_eq(client_director._dialogue_node_id, &"start")
+	var first_choice: Dictionary = client_director._dialogue_choices[0]
+	var unlocked: bool = first_choice["unlocked"]
+	assert_false(unlocked, "host waits while the caller speaks")
+	server_director.dialogue_runner.tick(15.0)
+	for _i: int in 120:
+		first_choice = client_director._dialogue_choices[0]
+		if first_choice["unlocked"]:
+			break
+		await get_tree().process_frame
+	unlocked = first_choice["unlocked"]
+	assert_true(unlocked, "choices unlock on the client")
+	client_director.request_dialogue_choice.rpc_id(1, 0)
+	for _i: int in 120:
+		if client_director._dialogue_node_id == &"where":
+			break
+		await get_tree().process_frame
+	assert_eq(client_director._dialogue_node_id, &"where")
 	client_peer.close()
 	server_peer.close()
 	NetManager.roster = saved_roster

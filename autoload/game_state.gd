@@ -64,7 +64,7 @@ func _ready() -> void:
 		NetManager.peer_joined.connect(_on_peer_joined)
 
 
-func _on_peer_joined(peer_id: int, player_name: String) -> void:
+func _on_peer_joined(peer_id: int, _player_name: String) -> void:
 	# Sync global meters to newly joined peer
 	if multiplayer.is_server():
 		_sync_global_meters.rpc_id(peer_id, public_trust, station_budget, cult_awareness)
@@ -218,9 +218,9 @@ func _is_server() -> bool:
 # RPC Sync (HOST -> ALL)
 # ==============================================================================
 
-## Sync all global meters to a specific peer (or all peers if peer_id = 0).
+## Accept the current global meters from the host.
 @rpc("authority", "call_remote", "reliable")
-func _sync_global_meters(peer_id: int, trust: int, budget: int, awareness: int) -> void:
+func _sync_global_meters(trust: int, budget: int, awareness: int) -> void:
 	public_trust = trust
 	station_budget = budget
 	cult_awareness = awareness
@@ -233,4 +233,4 @@ func _sync_global_meters(peer_id: int, trust: int, budget: int, awareness: int) 
 func broadcast_global_meters() -> void:
 	if not _is_server():
 		return
-	_sync_global_meters.rpc(0, public_trust, station_budget, cult_awareness)
+	_sync_global_meters.rpc(public_trust, station_budget, cult_awareness)

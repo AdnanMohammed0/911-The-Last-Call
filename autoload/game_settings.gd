@@ -66,6 +66,8 @@ var color_mode: int = 0
 var reduced_horror_effects: bool = false
 ## UI language, applied by the Localization autoload (see data/localization/ui_*.loc).
 var language: String = "en"
+var caller_voice_language: String = "en"
+var _cinematic_hud: bool = false
 var toggle_sprint: bool = false
 var toggle_aim: bool = false
 
@@ -195,6 +197,9 @@ func load_settings() -> void:
 
 	if config.has_section("language"):
 		language = config.get_value("language", "locale", language)
+		caller_voice_language = config.get_value("language", "caller_voice", caller_voice_language)
+		if not OpeningCalls.LANGUAGES.has(caller_voice_language):
+			caller_voice_language = "en"
 
 	if config.has_section("privacy"):
 		telemetry_enabled = config.get_value("privacy", "telemetry_enabled", false)
@@ -259,6 +264,7 @@ func save_settings() -> void:
 	config.set_value("voice", "mic_gain_db", VoiceManager.manual_gain_db)
 	config.set_value("voice", "push_to_talk", VoiceManager.mode != VoiceManager.Mode.VOICE_ACTIVITY)
 	config.set_value("language", "locale", language)
+	config.set_value("language", "caller_voice", caller_voice_language)
 	config.set_value("privacy", "telemetry_enabled", telemetry_enabled)
 	config.set_value("privacy", "crash_reporting_enabled", crash_reporting_enabled)
 	config.set_value("privacy", "consent_given", telemetry_consent_given)
@@ -546,7 +552,12 @@ func _apply_fps_counter() -> void:
 		_fps_label.add_theme_color_override(&"font_color", GameTheme.TEXT_DIM)
 		layer.add_child(_fps_label)
 	if _fps_label != null:
-		_fps_label.get_parent().set(&"visible", show_fps)
+		_fps_label.get_parent().set(&"visible", show_fps and not _cinematic_hud)
+
+
+func set_cinematic_hud(active: bool) -> void:
+	_cinematic_hud = active
+	_apply_fps_counter()
 
 
 func _process(_delta: float) -> void:

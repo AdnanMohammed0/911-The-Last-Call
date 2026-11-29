@@ -8,6 +8,16 @@
 [ext_resource type="Script" path="res://data/calls/call_data.gd" id="6_nu2dq"]
 [ext_resource type="Script" path="res://data/calls/stress_profile.gd" id="7_0h6qj"]
 
+[sub_resource type="Resource" id="OpeningAskLocation"]
+script = ExtResource("2_1s7m1")
+text = "Where exactly are you?"
+next = &"where"
+
+[sub_resource type="Resource" id="OpeningAssess"]
+script = ExtResource("2_1s7m1")
+text = "End the call and assess"
+next = &"end_units"
+
 [sub_resource type="Resource" id="Resource_ft3ar"]
 script = ExtResource("2_1s7m1")
 text = "Stay with me. Where exactly are you?"
@@ -52,7 +62,7 @@ reveals = Array[StringName]([&"gps_ping"])
 script = ExtResource("1_r6tt3")
 id = &"where"
 line = "Route 9, heading north... I passed a green sign, fourteen maybe? It's so dark out here."
-choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_bq25d"), SubResource("Resource_3uex5"), SubResource("Resource_s3lqv")])
+choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_bq25d"), SubResource("Resource_3uex5"), SubResource("Resource_s3lqv"), SubResource("OpeningAssess")])
 
 [sub_resource type="Resource" id="Resource_b4yo5"]
 script = ExtResource("1_r6tt3")
@@ -76,7 +86,7 @@ next = &"injuries"
 script = ExtResource("1_r6tt3")
 id = &"where_off_road"
 line = "The tree line? No, no, I was on the road... how did I get this far in?"
-choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_q03k3"), SubResource("Resource_mygm2")])
+choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_q03k3"), SubResource("Resource_mygm2"), SubResource("OpeningAssess")])
 
 [sub_resource type="Resource" id="Resource_2l0ck"]
 script = ExtResource("2_1s7m1")
@@ -94,7 +104,7 @@ patience_delta = -15.0
 script = ExtResource("1_r6tt3")
 id = &"lights"
 line = "Nothing. Just trees. Wait... there's a light moving between them. Like a flashlight."
-choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_2l0ck"), SubResource("Resource_ukruw")])
+choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_2l0ck"), SubResource("Resource_ukruw"), SubResource("OpeningAskLocation"), SubResource("OpeningAssess")])
 
 [sub_resource type="Resource" id="Resource_xom1m"]
 script = ExtResource("2_1s7m1")
@@ -106,7 +116,7 @@ reveals = Array[StringName]([&"moving_light"])
 script = ExtResource("1_r6tt3")
 id = &"headlights"
 line = "Okay... it stopped. It's... it's coming towards me. Why is it so fast?"
-choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_xom1m")])
+choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_xom1m"), SubResource("OpeningAskLocation")])
 
 [sub_resource type="Resource" id="Resource_hhmw0"]
 script = ExtResource("2_1s7m1")
@@ -122,7 +132,7 @@ next = &"end_units"
 script = ExtResource("1_r6tt3")
 id = &"stay_quiet"
 line = "(whispering) Okay. Okay. My leg is stuck under the dash. I can't run anyway."
-choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_hhmw0"), SubResource("Resource_6shk6")])
+choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_hhmw0"), SubResource("Resource_6shk6"), SubResource("OpeningAskLocation")])
 
 [sub_resource type="Resource" id="Resource_xeb1l"]
 script = ExtResource("2_1s7m1")
@@ -145,7 +155,7 @@ next = &"passenger"
 script = ExtResource("1_r6tt3")
 id = &"injuries"
 line = "My leg... it's pinned, there's a lot of blood on my jeans. It's warm."
-choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_xeb1l"), SubResource("Resource_6we2p"), SubResource("Resource_4p01h")])
+choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_xeb1l"), SubResource("Resource_6we2p"), SubResource("Resource_4p01h"), SubResource("OpeningAskLocation"), SubResource("OpeningAssess")])
 
 [sub_resource type="Resource" id="Resource_hgrib"]
 script = ExtResource("2_1s7m1")
@@ -159,7 +169,7 @@ reveals = Array[StringName]([&"arterial_bleed"])
 script = ExtResource("1_r6tt3")
 id = &"medic_bleed"
 line = "It's... pulsing. It comes in pushes."
-choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_hgrib")])
+choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_hgrib"), SubResource("OpeningAskLocation")])
 
 [sub_resource type="Resource" id="Resource_b32ql"]
 script = ExtResource("2_1s7m1")
@@ -175,7 +185,7 @@ next = &"end_units"
 script = ExtResource("1_r6tt3")
 id = &"tourniquet"
 line = "(straining) It's... it's tight. It's slowing down. I feel dizzy."
-choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_b32ql"), SubResource("Resource_aodrt")])
+choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_b32ql"), SubResource("Resource_aodrt"), SubResource("OpeningAskLocation")])
 
 [sub_resource type="Resource" id="Resource_0bo57"]
 script = ExtResource("2_1s7m1")
@@ -186,7 +196,7 @@ next = &"passenger"
 script = ExtResource("1_r6tt3")
 id = &"pressure"
 line = "I'm using my jacket. It's soaking through."
-choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_0bo57")])
+choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_0bo57"), SubResource("OpeningAskLocation")])
 
 [sub_resource type="Resource" id="Resource_voajx"]
 script = ExtResource("2_1s7m1")
@@ -209,7 +219,7 @@ required_class = &"profiler"
 script = ExtResource("1_r6tt3")
 id = &"passenger"
 line = "My wife, Ana— she was right here. The passenger door is open. She's not here."
-choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_voajx"), SubResource("Resource_w4ro0"), SubResource("Resource_eo70j")])
+choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_voajx"), SubResource("Resource_w4ro0"), SubResource("Resource_eo70j"), SubResource("OpeningAskLocation"), SubResource("OpeningAssess")])
 
 [sub_resource type="Resource" id="Resource_wd8db"]
 script = ExtResource("2_1s7m1")
@@ -225,7 +235,7 @@ next = &"end_units"
 script = ExtResource("1_r6tt3")
 id = &"wife_help"
 line = "She wouldn't leave me. She wouldn't. Not without saying something."
-choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_wd8db"), SubResource("Resource_3wffp")])
+choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_wd8db"), SubResource("Resource_3wffp"), SubResource("OpeningAskLocation")])
 
 [sub_resource type="Resource" id="Resource_dnlnp"]
 script = ExtResource("2_1s7m1")
@@ -237,7 +247,7 @@ reveals = Array[StringName]([&"figure_in_road"])
 script = ExtResource("1_r6tt3")
 id = &"wife_last"
 line = "She said... 'Somebody's standing in the road.' Then we swerved."
-choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_dnlnp")])
+choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_dnlnp"), SubResource("OpeningAskLocation")])
 
 [sub_resource type="Resource" id="Resource_vmofc"]
 script = ExtResource("2_1s7m1")
@@ -249,7 +259,7 @@ reveals = Array[StringName]([&"figure_in_road"])
 script = ExtResource("1_r6tt3")
 id = &"hit"
 line = "Tall. Wet. Like they'd come out of the river. We didn't hit them — they just... weren't there after."
-choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_vmofc")])
+choices = Array[ExtResource("2_1s7m1")]([SubResource("Resource_vmofc"), SubResource("OpeningAskLocation")])
 
 [sub_resource type="Resource" id="Resource_0jpwg"]
 script = ExtResource("1_r6tt3")

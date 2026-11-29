@@ -13,6 +13,18 @@ signal vsa_tag_result(result: Dictionary)
 signal cctv_hijack_updated(camera_indices: Array[int])
 signal records_lookup_updated(record_id: StringName, seconds_left: float, completed: bool)
 signal pattern_link_result(result: Dictionary)
+signal opening_changed()
+
+var opening_enabled: bool = false
+var opening_intro_seen: bool = false
+var opening_callback: StringName = &""
+var opening_investigation_pending: bool = false
+var _opening_address_heard: bool = false
+var _opening_location_confirmed: bool = false
+var _dialogue_node_id: StringName = &""
+var _dialogue_speaker: StringName = &""
+var _dialogue_line: String = ""
+var _dialogue_choices: Array = []
 
 # --- State ---
 var shift_clock_minutes: int = 0
@@ -38,6 +50,7 @@ var call_history: Dictionary[StringName, Dictionary] = {}
 var dialogue_runner: DialogueRunner = DialogueRunner.new()
 var vsa: VoiceStressAnalyzer = VoiceStressAnalyzer.new()
 var phone_audio_player: AudioStreamPlayer = null
+var _phone_water: AudioStreamPlayer
 ## Host: open team verdict vote for the active call (P2-14), 0 when none.
 var verdict_vote_id: int = 0
 
@@ -68,8 +81,14 @@ func _ready() -> void:
 	phone_audio_player.name = "PhoneAudioPlayer"
 	phone_audio_player.bus = PHONE_BUS_NAME
 	add_child(phone_audio_player)
+	_phone_water = AudioStreamPlayer.new()
+	_phone_water.bus = PHONE_BUS_NAME
+	_phone_water.volume_db = -16.0
+	add_child(_phone_water)
+	EventBus.call_ended.connect(func(_id: StringName, _reason: StringName) -> void: _phone_water.stop())
 	
 	dialogue_runner.node_entered.connect(_on_dialogue_node_entered)
+	dialogue_runner.presentation_time = _dialogue_presentation_time
 	dialogue_runner.choices_updated.connect(_on_dialogue_choices_updated)
 	dialogue_runner.patience_changed.connect(_on_dialogue_patience_changed)
 	dialogue_runner.evidence_revealed.connect(_on_dialogue_evidence_revealed)
@@ -85,6 +104,7 @@ func _ready() -> void:
 	VoteManager.vote_closed.connect(_on_vote_closed)
 
 	if NetManager != null:
+		NetManager.session_ended.connect(func(_reason: String) -> void: reset())
 		if NetManager.has_signal("peer_left"):
 			NetManager.peer_left.connect(_on_player_left)
 		if NetManager.has_signal("peer_dropped"):
@@ -216,7 +236,7 @@ func take_next_available_call() -> StringName:
 
 
 func _check_scheduled_calls() -> void:
-	if current_state != CallState.IDLE:
+	if current_state != CallState.IDLE or opening_in_progress() or MissionDirector.state != MissionDirector.State.IDLE:
 		return
 	
 	for i in range(call_queue.size()):
@@ -226,6 +246,83 @@ func _check_scheduled_calls() -> void:
 			call_queue.remove_at(i)
 			ring_call(cid)
 			break
+
+
+func opening_in_progress() -> bool:
+	return opening_enabled and MissionDirector.shift_number == 1 and (
+		not call_history.has(OpeningCalls.RESERVOIR) or opening_investigation_pending)
+
+
+func next_opening_call() -> StringName:
+	return OpeningCalls.RESERVOIR if call_history.has(OpeningCalls.CRASH) else OpeningCalls.CRASH
+
+
+func _dialogue_presentation_time(node: DialogueNode) -> float:
+	if OpeningCalls.contains(active_call_id):
+		return OpeningCalls.line_duration(active_call_id, node)
+	if node.audio != null:
+		return node.audio.get_length() + 0.15
+	return 1.5 if node.choices.is_empty() and not node.line.is_empty() else 0.0
+
+
+func _offer_opening_callback(call_id: StringName) -> void:
+	_sync_handset_owner.rpc(0)
+	_sync_opening_callback.rpc(call_id)
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_opening_callback(call_id: StringName) -> void:
+	opening_callback = call_id
+	current_state = CallState.IDLE
+	active_call = null
+	active_call_id = &""
+	phone_audio_player.stop()
+	EventBus.call_ended.emit(call_id, &"callback_available")
+	opening_changed.emit()
+
+
+func request_opening_callback() -> void:
+	if multiplayer.is_server():
+		_rpc_opening_callback()
+	else:
+		_rpc_opening_callback.rpc_id(1)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_opening_callback() -> void:
+	var sender: int = maxi(multiplayer.get_remote_sender_id(), 1)
+	if _is_server() and _is_call_participant(sender) and current_state == CallState.IDLE and opening_callback != &"":
+		answer_opening_callback(sender)
+
+
+func answer_opening_callback(peer_id: int) -> void:
+	if not _is_server() or current_state != CallState.IDLE or opening_callback == &"":
+		return
+	ring_call(opening_callback)
+	answer_ringing_call(active_call_id, peer_id)
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_opening_investigation(pending: bool) -> void:
+	opening_investigation_pending = pending
+	opening_changed.emit()
+
+
+func resolve_opening_investigation(deploy: bool) -> void:
+	if multiplayer.is_server():
+		_rpc_opening_investigation(deploy)
+	else:
+		_rpc_opening_investigation.rpc_id(1, deploy)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_opening_investigation(deploy: bool) -> void:
+	# The session leader confirms the next assignment after the team verdict.
+	if not _is_server() or multiplayer.get_remote_sender_id() > 1 or not opening_investigation_pending:
+		return
+	if deploy:
+		MissionDirector.start_response(OpeningCalls.RESERVOIR, &"paranormal")
+	_sync_opening_investigation.rpc(false)
 
 
 # ==============================================================================
@@ -249,6 +346,7 @@ func ring_call(call_id: StringName) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _sync_call_ring(call_id: StringName, timeout_sec: float) -> void:
+	opening_callback = &""
 	active_call_id = call_id
 	active_call = registered_calls.get(call_id, null)
 	current_state = CallState.RINGING
@@ -274,6 +372,9 @@ func _process_call_lifecycle(delta: float) -> void:
 
 func _on_call_missed() -> void:
 	var missed_id: StringName = active_call_id
+	if opening_enabled and OpeningCalls.contains(missed_id):
+		_offer_opening_callback(missed_id)
+		return
 	current_state = CallState.MISSED
 	
 	call_history[missed_id] = {
@@ -301,15 +402,20 @@ func _sync_call_missed(call_id: StringName) -> void:
 ## Client requests to pick up and answer ringing call.
 @rpc("any_peer", "call_remote", "reliable")
 func request_answer_call(call_id: StringName) -> void:
+	var sender: int = maxi(multiplayer.get_remote_sender_id(), 1)
+	if _is_call_participant(sender):
+		answer_ringing_call(call_id, sender)
+
+
+func answer_ringing_call(call_id: StringName, peer_id: int) -> void:
 	if not _is_server():
 		return
 	if current_state != CallState.RINGING or active_call_id != call_id or active_call == null:
 		return
 	
-	var sender: int = multiplayer.get_remote_sender_id()
 	# If no handset owner, assign to answering player
-	if handset_owner_peer_id == 0 and sender > 0:
-		handset_owner_peer_id = sender
+	if handset_owner_peer_id == 0:
+		handset_owner_peer_id = peer_id
 		_sync_handset_owner.rpc(handset_owner_peer_id)
 	
 	_answer_call()
@@ -339,14 +445,14 @@ func _answer_call() -> void:
 	if active_call.stress_profile != null:
 		vsa.set_profile(active_call.stress_profile, initial_patience)
 	
-	# Start dialogue runner with modified patience
-	if active_call.dialogue != null:
-		dialogue_runner.start(active_call.dialogue, initial_patience)
-	
+	_opening_address_heard = false
+	_opening_location_confirmed = false
+	_dialogue_node_id = &""
 	_sync_call_connected.rpc(active_call_id, initial_patience)
 	
-	# Start audio playback on Phone bus
-	if active_call.caller_audio != null and phone_audio_player != null:
+	if active_call.dialogue != null:
+		dialogue_runner.start(active_call.dialogue, initial_patience)
+	elif active_call.caller_audio != null and phone_audio_player != null:
 		phone_audio_player.stream = active_call.caller_audio
 		phone_audio_player.play()
 
@@ -364,6 +470,9 @@ func _sync_call_connected(call_id: StringName, patience: float) -> void:
 	
 	if active_call != null and active_call.stress_profile != null:
 		vsa.set_profile(active_call.stress_profile, patience)
+	if call_id == OpeningCalls.RESERVOIR:
+		_phone_water.stream = OpeningCalls.water_sound()
+		_phone_water.play()
 	
 	if EventBus != null:
 		EventBus.call_connected.emit(call_id, active_call)
@@ -379,6 +488,10 @@ func request_hangup_call() -> void:
 		return
 	
 	var sender: int = multiplayer.get_remote_sender_id()
+	if sender == 0:
+		sender = 1
+	if not _is_call_participant(sender):
+		return
 	if handset_owner_peer_id != 0 and sender != handset_owner_peer_id and sender != 1:
 		return
 	
@@ -392,6 +505,9 @@ func _hangup_call(reason: StringName) -> void:
 	# Leave CONNECTED before stopping the runner so its "finished" signal does not hang up again.
 	current_state = CallState.ASSESSMENT
 	dialogue_runner.stop(reason)
+	if opening_enabled and OpeningCalls.contains(active_call_id) and not _opening_address_heard:
+		_offer_opening_callback(active_call_id)
+		return
 	_sync_call_assessment_started.rpc(active_call_id)
 	# With several players the verdict is a team vote (60 s, unanimous ends early, Profiler breaks ties).
 	if _is_server() and NetManager.roster.size() > 1:
@@ -412,6 +528,8 @@ func _on_vote_closed(vote: Dictionary, result: StringName) -> void:
 @rpc("authority", "call_local", "reliable")
 func _sync_call_assessment_started(call_id: StringName) -> void:
 	current_state = CallState.ASSESSMENT
+	phone_audio_player.stop()
+	_phone_water.stop()
 	if EventBus != null:
 		EventBus.call_assessment_started.emit(call_id)
 
@@ -429,6 +547,8 @@ func request_classify_call(call_id: StringName, verdict: StringName) -> void:
 	if current_state != CallState.ASSESSMENT and current_state != CallState.CONNECTED:
 		return
 	if active_call_id != call_id or active_call == null:
+		return
+	if opening_enabled and OpeningCalls.contains(call_id) and current_state != CallState.ASSESSMENT:
 		return
 	if not active_call.is_valid_verdict(verdict):
 		return
@@ -460,6 +580,8 @@ func submit_verdict(sender_peer_id: int, call_id: StringName, verdict: StringNam
 		"trace_location": _trace_result_location,
 		"trace_radius": _trace_result_radius,
 		"trace_dead_freq": _trace_result_is_dead_freq,
+		"location_confirmed": _opening_address_heard,
+		"location_precise": _opening_location_confirmed or &"gps_ping" in dialogue_runner.revealed_evidence,
 	}
 	
 	_sync_call_classified.rpc(call_id, verdict)
@@ -472,11 +594,13 @@ func submit_verdict(sender_peer_id: int, call_id: StringName, verdict: StringNam
 	active_call = null
 	active_call_id = &""
 	current_state = CallState.IDLE
+	_sync_handset_owner.rpc(0)
 
 
 @rpc("authority", "call_local", "reliable")
 func _sync_call_classified(call_id: StringName, verdict: StringName) -> void:
 	current_state = CallState.COMPLETED
+	phone_audio_player.stop()
 	if not _is_server() and not call_history.has(call_id):
 		call_history[call_id] = {"id": call_id, "state": "completed", "minute": shift_clock_minutes, "verdict": verdict}
 	if EventBus != null:
@@ -729,6 +853,13 @@ func _on_dialogue_node_entered(node: DialogueNode) -> void:
 	if not _is_server():
 		return
 	_choice_pings_by_peer.clear()
+	if opening_enabled and OpeningCalls.contains(active_call_id):
+		if active_call_id == OpeningCalls.CRASH and node.id in OpeningCalls.CRASH_LOCATION:
+			_opening_address_heard = true
+		if active_call_id == OpeningCalls.CRASH and node.id == &"lights" and _opening_address_heard:
+			_opening_location_confirmed = true
+		if active_call_id == OpeningCalls.RESERVOIR and node.id in OpeningCalls.RESERVOIR_LOCATION:
+			_opening_address_heard = true
 	
 	var choices_data: Array[Dictionary] = dialogue_runner.get_available_choices_data()
 	var audio_path: String = ""
@@ -777,18 +908,32 @@ func _on_dialogue_runner_finished(reason: StringName) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _sync_dialogue_node(node_id: StringName, speaker: StringName, line: String, _audio_path: String, choices: Array, _patience: float, _is_active: bool) -> void:
+func _sync_dialogue_node(node_id: StringName, speaker: StringName, line: String, audio_path: String, choices: Array, _patience: float, _is_active: bool) -> void:
+	_dialogue_node_id = node_id
+	_dialogue_speaker = speaker
+	_dialogue_line = line
+	_dialogue_choices = choices
+	phone_audio_player.stop()
+	var stream: AudioStream
+	if OpeningCalls.contains(active_call_id):
+		stream = OpeningCalls.clip(active_call_id, node_id, GameSettings.caller_voice_language)
+	elif not audio_path.is_empty() and ResourceLoader.exists(audio_path):
+		stream = load(audio_path) as AudioStream
+	if stream != null:
+		phone_audio_player.stream = stream
+		phone_audio_player.play()
 	if EventBus != null:
 		EventBus.dialogue_node_changed.emit(node_id, speaker, line, choices)
 
 
 @rpc("authority", "call_local", "reliable")
 func _sync_dialogue_choices(choices: Array) -> void:
-	if EventBus != null and dialogue_runner.current_node != null:
+	_dialogue_choices = choices
+	if EventBus != null and _dialogue_node_id != &"":
 		EventBus.dialogue_node_changed.emit(
-			dialogue_runner.current_node_id,
-			dialogue_runner.current_node.speaker,
-			dialogue_runner.current_node.line,
+			_dialogue_node_id,
+			_dialogue_speaker,
+			_dialogue_line,
 			choices
 		)
 
@@ -1024,6 +1169,16 @@ func _on_player_left(peer_id: int) -> void:
 
 
 func reset() -> void:
+	opening_enabled = false
+	opening_intro_seen = false
+	opening_callback = &""
+	opening_investigation_pending = false
+	verdict_vote_id = 0
+	_opening_address_heard = false
+	_dialogue_node_id = &""
+	dialogue_runner.is_active = false
+	if _phone_water != null:
+		_phone_water.stop()
 	shift_clock_minutes = 0
 	shift_clock_accum_seconds = 0.0
 	shift_running = false

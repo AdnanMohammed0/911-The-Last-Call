@@ -28,6 +28,13 @@ func _ready() -> void:
 	
 	# Visual: skeletal remains on ground
 	_create_remains_visual()
+	EventBus.flag_changed.connect(_on_burial_flag_changed)
+
+
+func _on_burial_flag_changed(flag_id: StringName, _old_value: Variant, value: Variant) -> void:
+	if not multiplayer.is_server() and flag_id == flag_on_complete and value == true:
+		enabled = false
+		hide()
 
 
 func _create_remains_visual() -> void:
@@ -73,7 +80,7 @@ func _on_interacted(peer_id: int) -> void:
 		return
 	
 	var has_tool: bool = false
-	if required_tool != &"" and required_tool != &"hands":
+	if required_tool != &"" and required_tool != &"hands" and MissionDirector.mission_kind != &"investigate":
 		var loadout: Dictionary = LoadoutManager.get_player_loadout(peer_id)
 		has_tool = loadout.has(required_tool)
 	else:

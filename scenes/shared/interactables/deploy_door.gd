@@ -4,11 +4,14 @@
 class_name DeployDoor
 extends Interactable
 
+var _objective_marker: ObjectiveMarker
+
 
 func _ready() -> void:
 	super._ready()
 	hold_duration = 1.5
 	max_distance = 3.0
+	_objective_marker = ObjectiveMarker.attach(self, "GARAGE", 0.85)
 	MissionDirector.state_changed.connect(func(_state: int) -> void: _refresh_light())
 	_refresh_light()
 
@@ -30,6 +33,7 @@ func _on_interact(_peer_id: int) -> void:
 
 
 func _refresh_light() -> void:
+	_objective_marker.visible = MissionDirector.state == MissionDirector.State.RESPONSE and OpeningCalls.contains(MissionDirector.mission_call_id)
 	var lamp: OmniLight3D = get_node_or_null(^"StatusLight") as OmniLight3D
 	if lamp != null:
 		var open: bool = MissionDirector.state == MissionDirector.State.RESPONSE

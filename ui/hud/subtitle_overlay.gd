@@ -57,6 +57,7 @@ func _ready() -> void:
 
 ## Spoken line from `speaker` (empty = unattributed). Replaces the previous line.
 func show_line(speaker: String, text: String, duration: float = -1.0) -> void:
+	text = tr(text)
 	if not GameSettings.subtitles_enabled or text.strip_edges() == "":
 		return
 	if _line_panel.visible and text == _line_text:
@@ -64,7 +65,7 @@ func show_line(speaker: String, text: String, duration: float = -1.0) -> void:
 	_line_text = text
 	var shown: String = text
 	if GameSettings.subtitle_speaker_names and speaker != "":
-		shown = "[color=#f5b544]%s:[/color] %s" % [speaker, text]
+		shown = "[color=#f5b544]%s:[/color] %s" % [tr(speaker), text]
 	_line_label.text = "[center]%s[/center]" % shown
 	_line_time = duration if duration > 0.0 else reading_time(text)
 	_line_panel.visible = true
@@ -127,7 +128,11 @@ func _process(delta: float) -> void:
 func _on_dialogue(_node_id: StringName, speaker: StringName, line: String, _choices: Array) -> void:
 	if multiplayer.has_multiplayer_peer() and CallDirector.handset_owner_peer_id == multiplayer.get_unique_id():
 		return
-	show_line(speaker_name(speaker), line)
+	var duration: float = reading_time(tr(line))
+	var player: AudioStreamPlayer = CallDirector.phone_audio_player
+	if player != null and player.playing and player.stream != null:
+		duration = maxf(duration, player.stream.get_length())
+	show_line(speaker_name(speaker), line, duration)
 
 
 func _on_hallucination(kind: StringName, _position: Vector3) -> void:

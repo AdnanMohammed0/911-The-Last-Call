@@ -29,6 +29,10 @@ func _ready() -> void:
 	MissionDirector.objective_changed.connect(func(_text: String) -> void: _refresh())
 	MissionDirector.announcement.connect(_show_banner)
 	MissionDirector.shift_changed.connect(_refresh)
+	CallDirector.opening_changed.connect(_refresh)
+	EventBus.call_ring.connect(func(_id: StringName, _data: CallData) -> void: _refresh())
+	EventBus.call_connected.connect(func(_id: StringName, _data: CallData) -> void: _refresh())
+	EventBus.call_assessment_started.connect(func(_id: StringName) -> void: _refresh())
 	Career.xp_gained.connect(_on_xp_gained)
 	Career.promoted.connect(func(_rank: int, rank_title: String, unlocks: PackedStringArray) -> void:
 		var unlocked: String = ("  ·  Unlocked: " + ", ".join(unlocks)) if not unlocks.is_empty() else ""
@@ -148,11 +152,25 @@ func _refresh() -> void:
 		_field_title.text = "FIELD OBJECTIVE  //  %s" % MissionDirector.mission_name().to_upper()
 		if MissionDirector.state == MissionDirector.State.DEPLOYED and MissionDirector.hostiles_total > 0:
 			text += "  ·  Suspects %d/%d" % [MissionDirector.hostiles_left, MissionDirector.hostiles_total]
-		_field_text.text = text
+		_field_text.text = tr(text)
 		return
 	_field_ticker.visible = false
 	_banner.offset_top = 150
 	if text == "":
+		if CallDirector.opening_in_progress() and not GameState.training_active:
+			_tracker.visible = true
+			_tracker_title.text = tr("NIGHT WATCH")
+			if CallDirector.opening_investigation_pending:
+				_tracker_text.text = tr("Confirm the reservoir investigation at the dispatch screen.")
+			elif CallDirector.opening_callback != &"":
+				_tracker_text.text = tr("Call the witness back from the operations desk.")
+			elif CallDirector.current_state == CallDirector.CallState.ASSESSMENT:
+				_tracker_text.text = tr("Classify the call on the dispatch screen.")
+			elif CallDirector.current_state == CallDirector.CallState.CONNECTED:
+				_tracker_text.text = tr("Listen and confirm where the caller is.")
+			else:
+				_tracker_text.text = tr("Answer the phone at the operations desk.")
+			return
 		# Between calls: the shift is the goal.
 		_tracker.visible = true
 		_tracker_title.text = "SHIFT %d" % MissionDirector.shift_number
@@ -167,7 +185,7 @@ func _refresh() -> void:
 		text += "\nSuspects remaining: %d / %d" % [MissionDirector.hostiles_left, MissionDirector.hostiles_total]
 	if MissionDirector.is_in_mission():
 		text += "\nWait at the police van to leave"
-	_tracker_text.text = text
+	_tracker_text.text = tr(text)
 
 
 func _show_banner(title: String, subtitle: String) -> void:

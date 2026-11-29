@@ -150,6 +150,8 @@ func _spawn_player(data: Variant) -> Node:
 			var pt: Node3D = spawn_points.get_child(spawn_index % spawn_points.get_child_count()) as Node3D
 			if pt != null:
 				player.rotation.y = pt.global_rotation.y if pt.is_inside_tree() else pt.rotation.y
+		if MissionDirector.mission_kind == &"assist":
+			player.rotation.y = 0.0
 	return player
 
 

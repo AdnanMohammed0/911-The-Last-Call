@@ -43,6 +43,8 @@ var _trace_button: Button
 var _vsa_button: Button
 var _records_button: Button
 var _case_board_button: Button
+var _investigate_button: Button
+var _close_investigation_button: Button
 var _terminal_font: Font
 
 var _call_id: StringName = &""
@@ -67,6 +69,7 @@ func _ready() -> void:
 	EventBus.call_connected.connect(_on_call_connected)
 	EventBus.call_missed.connect(_on_call_missed)
 	EventBus.call_assessment_started.connect(_on_assessment_started)
+	CallDirector.opening_changed.connect(_refresh)
 	EventBus.call_classified.connect(_on_call_classified)
 	EventBus.caller_patience_updated.connect(_on_patience)
 	EventBus.dialogue_node_changed.connect(_on_dialogue_node)
@@ -153,6 +156,9 @@ func _process(_delta: float) -> void:
 # --- Actions (requests to the host) ---------------------------------------------------
 
 func answer() -> void:
+	if CallDirector.opening_callback != &"":
+		CallDirector.request_opening_callback()
+		return
 	_call_host(&"request_answer_call", [CallDirector.active_call_id])
 
 
@@ -310,6 +316,10 @@ func _on_assessment_started(_id: StringName) -> void:
 
 
 func _on_call_classified(call_id: StringName, verdict: StringName) -> void:
+	if CallDirector.opening_enabled and OpeningCalls.contains(call_id):
+		_result.text = "%s %s" % [tr("Verdict logged:"), tr(String(verdict).to_upper())]
+		_refresh()
+		return
 	var call: CallData = CallDirector.registered_calls.get(call_id, null)
 	var truth_name: String = "?"
 	if call != null:
@@ -335,7 +345,7 @@ func _on_dialogue_node(node_id: StringName, speaker: StringName, line: String, c
 	_last_node_id = node_id
 	if is_new_node and not line.is_empty():
 		var colour: String = "e8e8e8" if speaker == &"caller" else "9ec9ff"
-		_append("[color=#8a9]%s[/color] [color=#%s]%s[/color]" % [String(speaker).to_upper(), colour, line])
+		_append("[color=#8a9]%s[/color] [color=#%s]%s[/color]" % [tr(String(speaker).to_upper()), colour, tr(line)])
 	_choice_data = choices
 	_refresh()
 
@@ -384,12 +394,19 @@ func _refresh() -> void:
 			_status.text = "ASSESSMENT — CLASSIFY THE CALL"
 			_status.add_theme_color_override("font_color", AMBER)
 	if call != null and state != CallDirector.CallState.IDLE:
-		_caller.text = "CALLER: %s\nNUMBER: %s\nREPORTED LOCATION: %s" % [call.caller_name, call.phone_number, call.caller_location_name if not call.caller_location_name.is_empty() else "unknown"]
+		var location: String = call.caller_location_name
+		if CallDirector.opening_enabled and OpeningCalls.contains(call.id) and state in [CallDirector.CallState.RINGING, CallDirector.CallState.CONNECTED]:
+			location = tr("Ask the caller")
+		_caller.text = "CALLER: %s\nNUMBER: %s\nREPORTED LOCATION: %s" % [call.caller_name, call.phone_number, location if not location.is_empty() else "unknown"]
 	else:
 		_caller.text = "CALLER: —\nNUMBER: —\nREPORTED LOCATION: —"
 	var owner: int = CallDirector.handset_owner_peer_id
 	_handset.text = "HANDSET: %s" % ("on the desk" if owner == 0 else ("YOU" if owner == me else NetManager.get_player_name(owner)))
-	_answer_button.disabled = state != CallDirector.CallState.RINGING
+	_answer_button.text = tr("Call back") if CallDirector.opening_callback != &"" else tr("Answer")
+	_answer_button.disabled = state != CallDirector.CallState.RINGING and CallDirector.opening_callback == &""
+	_investigate_button.visible = CallDirector.opening_investigation_pending
+	_close_investigation_button.visible = CallDirector.opening_investigation_pending and multiplayer.is_server()
+	_investigate_button.disabled = not multiplayer.is_server()
 	_hangup_button.disabled = state != CallDirector.CallState.CONNECTED or not CallDirector.has_handset(me)
 	_handset_button.text = "Put handset down" if owner == me else "Take handset"
 	_handset_button.disabled = state != CallDirector.CallState.CONNECTED or (owner != 0 and owner != me)
@@ -398,6 +415,7 @@ func _refresh() -> void:
 	for child: Node in _verdict_buttons.get_children():
 		(child as Button).disabled = state != CallDirector.CallState.ASSESSMENT
 	_test_button.disabled = state != CallDirector.CallState.IDLE and state != CallDirector.CallState.COMPLETED and state != CallDirector.CallState.MISSED
+	_test_button.visible = not OS.has_feature("demo") and not CallDirector.opening_in_progress()
 	
 	# Trace button for Tech Operator
 	var my_class: StringName = NetManager.get_class_id(me)
@@ -442,7 +460,7 @@ func _rebuild_choices(can_choose: bool) -> void:
 		var class_ok: bool = required == &"" or choice_class == &"" or required == choice_class
 		var is_ping: bool = not can_choose
 		var prefix: String = "SUGGEST" if is_ping else "REPLY"
-		var button: KitButton = KitButton.make("%d.  %s    · %s" % [index + 1, text, prefix], &"chevron_right", KitButton.Variant.SUBTLE)
+		var button: KitButton = KitButton.make("%d.  %s    · %s" % [index + 1, tr(text), tr(prefix)], &"chevron_right", KitButton.Variant.SUBTLE)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.add_theme_font_override(&"font", _terminal_font)
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -643,6 +661,10 @@ func _build() -> void:
 	_pass_choices = HBoxContainer.new()
 	_pass_choices.add_theme_constant_override("separation", 8)
 	left.add_child(_pass_choices)
+	_investigate_button = _button("Investigate the reservoir", CallDirector.resolve_opening_investigation.bind(true), &"target", KitButton.Variant.PRIMARY)
+	left.add_child(_investigate_button)
+	_close_investigation_button = _button("Log the call and continue", CallDirector.resolve_opening_investigation.bind(false), &"close", KitButton.Variant.SUBTLE)
+	left.add_child(_close_investigation_button)
 
 	var records_card: PanelContainer = _card()
 	records_card.size_flags_vertical = Control.SIZE_EXPAND_FILL

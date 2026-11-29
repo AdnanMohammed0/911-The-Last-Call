@@ -15,6 +15,9 @@ var current_node: DialogueNode = null
 var current_node_id: StringName = &""
 var time_in_node: float = 0.0
 var is_active: bool = false
+var presentation_time: Callable
+var _choices_waiting: bool = false
+var _node_wait: float = 0.0
 
 var max_patience: float = 180.0
 var patience_remaining: float = 180.0
@@ -57,9 +60,15 @@ func tick(delta: float) -> void:
 		dialogue_finished.emit(&"patience_depleted")
 		return
 	
-	if current_node != null and current_node.choices.is_empty() and current_node.auto_next != &"":
-		if current_node.auto_delay > 0.0 and time_in_node >= current_node.auto_delay:
-			_enter_node(current_node.auto_next)
+	if current_node != null and time_in_node >= _node_wait:
+		if current_node.choices.is_empty():
+			if current_node.auto_next != &"":
+				_enter_node(current_node.auto_next)
+			else:
+				stop(&"completed")
+		elif _choices_waiting:
+			_choices_waiting = false
+			choices_updated.emit(get_available_choices_data())
 
 
 func select_choice(choice_index: int, player_class: StringName = &"") -> Dictionary:
@@ -67,6 +76,8 @@ func select_choice(choice_index: int, player_class: StringName = &"") -> Diction
 		return {"success": false, "reason": "Dialogue is not active"}
 	if current_node == null:
 		return {"success": false, "reason": "No active node"}
+	if _choices_waiting:
+		return {"success": false, "reason": "Let the caller finish"}
 	if choice_index < 0 or choice_index >= current_node.choices.size():
 		return {"success": false, "reason": "Invalid choice index"}
 	
@@ -119,6 +130,13 @@ func _enter_node(node_id: StringName) -> void:
 	current_node = node
 	current_node_id = node_id
 	time_in_node = 0.0
+	var presentation: float = 0.0
+	if presentation_time.is_valid():
+		presentation = presentation_time.call(node)
+	_node_wait = maxf(node.auto_delay, presentation)
+	if not node.line.is_empty() and node.choices.is_empty() and node.auto_next != &"" and _node_wait <= 0.0:
+		_node_wait = 1.5
+	_choices_waiting = not node.choices.is_empty() and presentation > 0.0
 	
 	for ev in node.on_enter_events:
 		event_triggered.emit(ev)
@@ -129,7 +147,7 @@ func _enter_node(node_id: StringName) -> void:
 	# If node has no choices and no auto_next, it's a terminal node
 	if node.choices.is_empty() and node.auto_next == &"":
 		# Allow reading line, or mark finished if instant
-		if node.auto_delay <= 0.0:
+		if _node_wait <= 0.0:
 			is_active = false
 			dialogue_finished.emit(&"completed")
 
@@ -146,6 +164,9 @@ func get_available_choices_data(for_class: StringName = &"") -> Array[Dictionary
 		
 		var is_unlocked: bool = true
 		var lock_reason: String = ""
+		if _choices_waiting:
+			is_unlocked = false
+			lock_reason = "Listening"
 		
 		if c.required_class != &"" and for_class != &"" and c.required_class != for_class:
 			is_unlocked = false

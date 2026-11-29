@@ -7,6 +7,7 @@ class_name CallValidator
 extends RefCounted
 
 const CALLS_DIR: String = "res://data/calls"
+const DEMO_DIR: String = "res://data/calls/demo"
 const SHIFT_MINUTES: int = 360     # 00:00 -> 06:00
 
 
@@ -98,17 +99,18 @@ static func validate(call: CallData) -> Dictionary:
 ## Validates every CallData .tres under `dir` (recursive). Returns path -> result.
 static func validate_directory(dir: String = CALLS_DIR) -> Dictionary:
 	var results: Dictionary = {}
-	var seen_ids: Dictionary[StringName, String] = {}
+	var seen_ids: Dictionary[String, String] = {}
 	for path: String in _find_resources(dir):
 		var call: CallData = load(path) as CallData
 		if call == null:
 			continue  # other resource types (records, profiles) can live next to calls
 		var result: Dictionary = validate(call)
-		if call.id != &"" and seen_ids.has(call.id):
+		var build_id: String = ("%s/" % ("demo" if path.begins_with(DEMO_DIR + "/") else "full")) + String(call.id)
+		if call.id != &"" and seen_ids.has(build_id):
 			var errors: PackedStringArray = result["errors"]
-			errors.append("id '%s' is also used by %s" % [call.id, seen_ids[call.id]])
+			errors.append("id '%s' is also used by %s" % [call.id, seen_ids[build_id]])
 			result["errors"] = errors
-		seen_ids[call.id] = path
+		seen_ids[build_id] = path
 		results[path] = result
 	return results
 

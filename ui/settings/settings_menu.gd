@@ -287,6 +287,9 @@ func _general_tab(page: VBoxContainer) -> void:
 	_language_option = _option(labels, selected, func(index: int) -> void:
 		Localization.set_language(Localization.SUPPORTED_LOCALES[index]))
 	_row(page, "Language", _language_option, "Arabic mirrors the whole interface right to left")
+	var caller_voice: OptionButton = _option(["English", "عراقي"], 1 if GameSettings.caller_voice_language == "ar-IQ" else 0, func(index: int) -> void:
+		GameSettings.set_value("caller_voice_language", OpeningCalls.LANGUAGES[index]))
+	_row(page, "Caller voice", caller_voice, "Applies to the next voiced line")
 
 
 func _video_tab(page: VBoxContainer) -> void:

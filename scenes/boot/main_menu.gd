@@ -666,7 +666,10 @@ func _on_door_sandbox_pressed() -> void:
 
 func _on_station4_pressed() -> void:
 	GameState.training_active = false
-	get_tree().change_scene_to_file(STATION4_SCENE)
+	CallDirector.reset()
+	CallDirector.registered_calls.clear()
+	MissionDirector.reset()
+	GameState.change_phase(GameState.Phase.DISPATCH, STATION4_SCENE)
 
 
 func _on_training_pressed() -> void:

@@ -11,6 +11,7 @@ const BLINK_SECONDS: float = 0.35
 
 var _ring_player: AudioStreamPlayer3D
 var _blink: float = 0.0
+var _objective_marker: ObjectiveMarker
 
 
 func _ready() -> void:
@@ -26,6 +27,7 @@ func _ready() -> void:
 	_ring_player.bus = &"SFX"
 	_ring_player.unit_size = 4.0
 	add_child(_ring_player)
+	_objective_marker = ObjectiveMarker.attach(self, "911 PHONE", 0.66)
 	if ring_light != null:
 		ring_light.visible = false
 	EventBus.call_ring.connect(func(_id: StringName, _data: CallData) -> void: _set_ringing(true))
@@ -35,6 +37,8 @@ func _ready() -> void:
 
 
 func get_prompt_text() -> String:
+	if CallDirector.opening_callback != &"":
+		return tr("Call back")
 	match CallDirector.current_state:
 		1:  # RINGING
 			return "Answer 911 call"
@@ -45,6 +49,7 @@ func get_prompt_text() -> String:
 
 func _process(delta: float) -> void:
 	var ringing: bool = CallDirector.current_state == 1
+	_objective_marker.visible = CallDirector.opening_in_progress() and (ringing or CallDirector.opening_callback != &"")
 	if ring_light != null:
 		if ringing:
 			_blink += delta
@@ -69,9 +74,11 @@ func _process(delta: float) -> void:
 
 
 ## Host: answering the phone = CallDirector answer request from the interacting peer.
-func _on_interact(_peer_id: int) -> void:
-	if CallDirector.current_state == 1:
-		CallDirector.request_answer_call(CallDirector.active_call_id)
+func _on_interact(peer_id: int) -> void:
+	if CallDirector.opening_callback != &"":
+		CallDirector.answer_opening_callback(peer_id)
+	elif CallDirector.current_state == 1:
+		CallDirector.answer_ringing_call(CallDirector.active_call_id, peer_id)
 
 
 func _on_interacted(peer_id: int) -> void:
